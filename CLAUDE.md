@@ -13,9 +13,15 @@ Zentrale Web-App (PWA) des Productivity Systems: Kalender, To-dos, Habit Tracker
 ## Aufbau
 - `index.html` – Einstieg
 - `css/app.css` – Stil
-- `js/app.js` – Anmeldung, Navigation, Ansichten, Einstellungen
+- `js/app.js` – Anmeldung, Navigation, Startseite, Einstellungen, Neuzeichnen
+- `js/core.js` – Zustand, Supabase-Client, Datum, Rückmeldungen (Toast)
+- `js/data.js` – Datenschicht (Laden, Live-Abgleich, optimistisches Schreiben; Vorschau-Daten lokal)
+- `js/todos.js` – To-do-Modul (Liste, Filter, Bearbeiten, Wiederholung, Typen in den Einstellungen)
 - `js/modules.js` – Module, Farbpalette, Standard-Einstellungen
 - `sw.js`, `manifest.webmanifest`, `icons/` – installierbare App
 
 ## Datenbank
 - `hub_settings` (user_id, data jsonb, updated_at) – Modulfarben, Glas-Helligkeit
+- `projects` – Grundform (name, category, status, next_step, summary, pos_x/pos_y, sort); wird mit dem Projekt-Modul erweitert
+- `todo_types` – name, kind (projekt | privat | besorgung | erinnerung | eigen), sort
+- `todos` – title, type_id (null = Inbox), project_id, mode (tag | termin | frei), day, day_time, deadline_date, deadline_time, priority 0–3, recurrence {freq}, note, done_at; im Realtime-Publikat

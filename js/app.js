@@ -1,25 +1,12 @@
-import { SUPABASE_URL, SUPABASE_KEY, APP_VERSION } from "./config.js";
+import { APP_VERSION } from "./config.js";
 import { MODULES, moduleByKey, PALETTE, colorHex, DEFAULT_SETTINGS } from "./modules.js";
 import { icon } from "./icons.js";
 import { logo } from "./logo.js";
+import { $, esc, LOCAL, PREVIEW, sb, state, WD, MON } from "./core.js";
+import { loadAll, onData, subscribe, unsubscribe } from "./data.js";
+import * as todos from "./todos.js";
 
-const $ = (s, r = document) => r.querySelector(s);
-const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const app = $("#app");
-
-// Lokale Vorschau ohne Anmeldung – nur auf dem eigenen Rechner (localhost), nie online.
-const LOCAL = ["localhost", "127.0.0.1"].includes(location.hostname);
-const PREVIEW = LOCAL && new URLSearchParams(location.search).has("preview");
-
-const sb = window.supabase?.createClient(SUPABASE_URL, SUPABASE_KEY, {
-  auth: { persistSession: true, autoRefreshToken: true, storageKey: "coal-hub-auth" },
-});
-
-const state = {
-  session: null,
-  settings: structuredClone(DEFAULT_SETTINGS),
-  route: "home",
-};
 
 /* ---------------- Einstellungen ---------------- */
 const CACHE_KEY = "coal-hub-settings";
@@ -77,8 +64,6 @@ function applyTheme() {
 const modColor = (m) => colorHex(state.settings.moduleColors[m.key]);
 
 /* ---------------- Datum ---------------- */
-const WD = ["Sonntag", "Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag"];
-const MON = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"];
 function greeting(h) { return h < 5 ? "Gute Nacht" : h < 11 ? "Guten Morgen" : h < 17 ? "Hallo" : h < 22 ? "Guten Abend" : "Gute Nacht"; }
 
 /* ---------------- Navigation ---------------- */
@@ -127,11 +112,11 @@ function viewHome() {
       <span class="ti">${icon(m.icon)}</span>
       <span><span class="tn"><span class="tn-l">${esc(m.name)}</span><span class="tn-s">${esc(m.short || m.name)}</span></span>${m.stage === "later" ? `<span class="ts">kommt später</span>` : ""}</span>
     </a>`;
-  const panel = (key, title, text, sub, wide = false) => {
+  const panel = (key, title, text, sub, wide = false, html = null) => {
     const m = moduleByKey(key);
     return `<section class="panel glass ${wide ? "wide" : ""}" style="--c:${modColor(m)}">
       <h2>${icon(m.icon)}${esc(title)}<a href="#/${key}">${esc(m.short || m.name)} öffnen${icon("arrow")}</a></h2>
-      <p class="empty">${text}<small>${sub}</small></p>
+      ${html ?? `<p class="empty">${text}<small>${sub}</small></p>`}
     </section>`;
   };
   return `
@@ -142,7 +127,7 @@ function viewHome() {
     <nav class="tiles" aria-label="Module">${MODULES.map(tile).join("")}</nav>
     <div class="today">
       ${panel("kalender", "Termine heute", "Hier stehen deine Termine von heute, sobald der Apple Kalender verbunden ist.", "Die Verbindung kommt mit dem Kalender-Modul.")}
-      ${panel("todos", "Heute fällig", "Hier erscheinen To-dos für heute, Termin-To-dos und Deadlines – Überfälliges zuerst.", "Kommt mit dem To-do-Modul.")}
+      ${panel("todos", "Heute fällig", "", "", false, todos.homePanel())}
       ${panel("habits", "Habits heute", "Hier hakst du deine Habits von heute direkt ab.", "Kommt mit dem Habit Tracker.")}
       ${panel("projekte", "Aktive Projekte", "Hier siehst du deine aktiven Projekte mit dem jeweils nächsten Schritt.", "Kommt mit dem Projekt-Modul.")}
     </div>`;
@@ -182,9 +167,10 @@ function viewSettings() {
         <p class="hint">Der Hub bleibt dunkel. Mit dem Regler wird das Glas heller und milchiger.</p>
         <div class="range">${icon("sun")}<input type="range" min="0" max="100" step="5" value="${s.glass}" data-act="glass" aria-label="Helligkeit des Glases"></div>
       </section>
+      ${todos.settingsSection()}
       <section class="glass">
         <div class="row-end">
-          <button type="button" class="btn" data-act="reset">Auf Standard zurücksetzen</button>
+          <button type="button" class="btn" data-act="reset">Farben und Glas zurücksetzen</button>
           <span class="saved" id="saved" aria-live="polite"></span>
         </div>
       </section>
@@ -211,15 +197,48 @@ function viewLogin(msg = "") {
 }
 
 /* ---------------- Rendern ---------------- */
+function mainHtml() {
+  const m = moduleByKey(state.route);
+  if (state.route === "home") return viewHome();
+  if (state.route === "einstellungen") return viewSettings();
+  if (state.route === "todos") return todos.view();
+  return viewModule(m);
+}
 function render() {
   applyTheme();
   if (!state.session && !PREVIEW) { app.innerHTML = viewLogin(); return; }
   const m = moduleByKey(state.route);
-  const body = state.route === "home" ? viewHome() : state.route === "einstellungen" ? viewSettings() : viewModule(m);
-  const title = state.route === "home" ? "coal Hub" : state.route === "einstellungen" ? "Einstellungen · coal Hub" : `${m.name} · coal Hub`;
-  document.title = title;
+  document.title = state.route === "home" ? "coal Hub" : state.route === "einstellungen" ? "Einstellungen · coal Hub" : `${m.name} · coal Hub`;
   app.innerHTML = `<div class="embers" aria-hidden="true"><i></i><i></i><i></i></div>
-    <div class="shell">${rail()}<div>${topbar()}<main class="main" id="main">${body}</main></div></div>`;
+    <div class="shell">${rail()}<div>${topbar()}<main class="main" id="main">${mainHtml()}</main></div></div>`;
+}
+/** Nur den Inhalt neu zeichnen und dabei Fokus, Eingabe und offene Bereiche behalten. */
+function renderMain(focusSel = null) {
+  const main = $("#main");
+  if (!main) return render();
+  const a = document.activeElement;
+  let sel = focusSel, caret = null, val = null;
+  if (!sel && a && main.contains(a)) {
+    if (a.dataset.id && a.dataset.act) sel = `[data-act="${a.dataset.act}"][data-id="${a.dataset.id}"]`;
+    else if (a.name && a.form?.dataset.ctx) sel = `form[data-ctx="${a.form.dataset.ctx}"]${a.form.dataset.project ? `[data-project="${a.form.dataset.project}"]` : ""} [name="${a.name}"]`;
+    else if (a.name && a.form?.dataset.form) sel = `form[data-form="${a.form.dataset.form}"] [name="${a.name}"]`;
+    else if (a.dataset.act) sel = `[data-act="${a.dataset.act}"]${a.dataset.f ? `[data-f="${a.dataset.f}"]` : ""}`;
+    if ("selectionStart" in a) { try { caret = a.selectionStart; } catch {} }
+    if (a.tagName === "INPUT" && a.type !== "range") val = a.value;
+  }
+  const openDetails = [...main.querySelectorAll("details[open]")].map((d) => d.className);
+  const y = window.scrollY;
+  main.innerHTML = mainHtml();
+  openDetails.forEach((c) => main.querySelector(`details.${c.split(" ").join(".")}`)?.setAttribute("open", ""));
+  window.scrollTo(0, y);
+  if (sel) {
+    const el = main.querySelector(sel);
+    if (el) {
+      if (val != null && el.value !== val && !focusSel) el.value = val;
+      el.focus({ preventScroll: true });
+      try { if (caret != null) el.setSelectionRange(caret, caret); } catch {}
+    }
+  }
 }
 
 function route() {
@@ -234,6 +253,8 @@ app.addEventListener("click", async (e) => {
   const b = e.target.closest("[data-act]");
   if (!b) return;
   const act = b.dataset.act;
+  if (act.startsWith("todo-type")) { await todos.onSettingsClick(b); return; }
+  if (act.startsWith("todo")) { if ((await todos.onClick(b)) === "render") renderMain(); return; }
   if (act === "sheet") openSheet();
   if (act === "color") {
     const t = b.dataset.target, c = b.dataset.color;
@@ -241,9 +262,13 @@ app.addEventListener("click", async (e) => {
     saveSettings(); render(); setSaved("Speichert …");
   }
   if (act === "reset") { state.settings = structuredClone(DEFAULT_SETTINGS); saveSettings(); render(); setSaved("Speichert …"); }
-  if (act === "logout") { if (sb) await sb.auth.signOut(); state.session = null; render(); }
+  if (act === "logout") { unsubscribe(); if (sb) await sb.auth.signOut(); state.session = null; render(); }
+});
+app.addEventListener("change", (e) => {
+  if (e.target.dataset.act?.startsWith("todo") && todos.onChange(e.target) === "render") renderMain();
 });
 app.addEventListener("input", (e) => {
+  if (e.target.dataset.act === "todo-type-name") { todos.onSettingsInput(e.target); return; }
   if (e.target.dataset.act === "glass") {
     state.settings.glass = Number(e.target.value);
     applyTheme(); saveSettings();
@@ -251,6 +276,8 @@ app.addEventListener("input", (e) => {
 });
 app.addEventListener("submit", async (e) => {
   const f = e.target;
+  if (f.dataset.form === "todo-add") { e.preventDefault(); const sel = await todos.onSubmit(f); if (sel) $(sel)?.focus(); return; }
+  if (f.dataset.form === "todo-type-add") { e.preventDefault(); await todos.onTypeAdd(f); $('form[data-form="todo-type-add"] input')?.focus(); return; }
   if (f.dataset.form !== "login") return;
   e.preventDefault();
   const err = f.querySelector(".err"), btn = f.querySelector("button");
@@ -264,6 +291,7 @@ app.addEventListener("submit", async (e) => {
   state.session = data.session;
   await loadSettings();
   route();
+  await loadAll(); subscribe();
 });
 addEventListener("hashchange", route);
 
@@ -277,5 +305,9 @@ addEventListener("hashchange", route);
     if (state.session) await loadSettings();
   }
   route();
+  onData(() => { if (state.session || PREVIEW) { renderMain(); todos.refreshEditor(); } });
+  if (state.session || PREVIEW) { await loadAll(); subscribe(); }
+  // Beim Zurückkehren zur App frisch laden (z. B. Änderungen vom iPhone)
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && (state.session || PREVIEW) && !todos.editorOpen()) loadAll(); });
   if ("serviceWorker" in navigator && !LOCAL) navigator.serviceWorker.register("./sw.js").catch(() => {});
 })();
