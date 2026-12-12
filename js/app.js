@@ -6,6 +6,7 @@ import { $, esc, LOCAL, PREVIEW, sb, state, WDS, MONS } from "./core.js";
 import { loadAll, onData, subscribe, unsubscribe } from "./data.js";
 import * as todos from "./todos.js";
 import * as projects from "./projects.js";
+import * as notes from "./notes.js";
 
 const app = $("#app");
 
@@ -212,6 +213,7 @@ function mainHtml() {
   if (state.route === "einstellungen") return viewSettings();
   if (state.route === "todos") return todos.view();
   if (state.route === "projekte") return projects.view(state.sub);
+  if (state.route === "notizen") return notes.view(state.sub);
   return viewModule(m);
 }
 function render() {
@@ -258,9 +260,11 @@ function renderMain(focusSel = null) {
 }
 
 function route() {
+  const prev = { route: state.route, sub: state.sub };
   const [r, sub] = location.hash.replace(/^#\/?/, "").split("/");
   state.route = r === "" ? "home" : moduleByKey(r) || r === "einstellungen" ? r : "home";
   state.sub = sub ? decodeURIComponent(sub) : null;
+  if (prev.route === "notizen" && prev.sub && prev.sub !== state.sub) notes.onLeave(prev.sub);
   render();
   window.scrollTo(0, 0);
 }
@@ -271,6 +275,7 @@ app.addEventListener("click", async (e) => {
   if (!b) return;
   const act = b.dataset.act;
   if (act.startsWith("pset-")) { if (projects.onSettings(b, "click", saveSettings) === "render") renderMain(); return; }
+  if (["note-new", "note-filter", "note-delete"].includes(act)) { if ((await notes.onClick(b, state.sub)) === "render") renderMain(); return; }
   if (/^(proj|goal|link|edge|log|note)-/.test(act)) { if ((await projects.onClick(b, state.sub)) === "render") renderMain(); return; }
   if (act.startsWith("todo-type")) { await todos.onSettingsClick(b); return; }
   if (act.startsWith("todo")) { if ((await todos.onClick(b)) === "render") renderMain(); return; }
@@ -287,11 +292,13 @@ app.addEventListener("change", async (e) => {
   const el = e.target, act = el.dataset.act || "";
   if (act.startsWith("todo") && todos.onChange(el) === "render") renderMain();
   if (act.startsWith("pset-")) { if (projects.onSettings(el, "change", saveSettings) === "render") renderMain(); return; }
+  if (act === "note-project" || act === "note-projfilter") { if ((await notes.onChange(el, state.sub)) === "render") renderMain(); return; }
   if (act === "proj-sort" || act === "edge-add" || el.dataset.pf || el.dataset.gf) { if ((await projects.onChange(el, state.sub)) === "render") renderMain(); }
 });
 app.addEventListener("input", (e) => {
   if (e.target.dataset.act === "todo-type-name") { todos.onSettingsInput(e.target); return; }
   if (e.target.dataset.act === "pset-name") { projects.onSettings(e.target, "input", saveSettings); return; }
+  if (notes.onInput(e.target, state.sub)) return;
   if (projects.onInput(e.target, state.sub)) return;
   if (e.target.dataset.act === "glass") {
     state.settings.glass = Number(e.target.value);
@@ -333,7 +340,11 @@ addEventListener("hashchange", route);
   }
   route();
   projects.setRerender(() => renderMain());
-  onData(() => { if (state.session || PREVIEW) { renderMain(); todos.refreshEditor(); } });
+  onData(() => {
+    if (!(state.session || PREVIEW)) return;
+    if (state.route === "notizen" && notes.isEditing()) { notes.refreshList(state.sub); return; }
+    renderMain(); todos.refreshEditor();
+  });
   if (state.session || PREVIEW) { await loadAll(); subscribe(); }
   // Beim Zurückkehren zur App frisch laden (z. B. Änderungen vom iPhone)
   document.addEventListener("visibilitychange", () => { if (!document.hidden && (state.session || PREVIEW) && !todos.editorOpen()) loadAll(); });

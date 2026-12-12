@@ -18,6 +18,7 @@ Zentrale Web-App (PWA) des Productivity Systems: Kalender, To-dos, Habit Tracker
 - `js/data.js` – Datenschicht (Laden, Live-Abgleich, optimistisches Schreiben; Vorschau-Daten lokal)
 - `js/todos.js` – To-do-Modul (Liste, Filter, Bearbeiten, Wiederholung, Typen in den Einstellungen)
 - `js/projects.js` – Projekt-Modul (Graph mit Ziehen/Zoomen/Verbinden, Liste, Board mit Ziehen, Detail mit Zielen, Links, To-dos, Arbeitstagen, Logbuch, Notizen; Kategorien/Status in den Einstellungen)
+- `js/notes.js` – Notizen-Modul (wie Apple Notizen: Liste mit Suche und Filtern, Notiz rechts, erste Zeile = Titel, leere Notizen werden verworfen)
 - `js/logo.js`, `brand/coal-mark.svg` – Zeichen und Wortmarke
 - `js/modules.js` – Module, Farbpalette, Standard-Einstellungen
 - `sw.js`, `manifest.webmanifest`, `icons/` – installierbare App
