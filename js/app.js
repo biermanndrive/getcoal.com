@@ -1,0 +1,281 @@
+import { SUPABASE_URL, SUPABASE_KEY, APP_VERSION } from "./config.js";
+import { MODULES, moduleByKey, PALETTE, colorHex, DEFAULT_SETTINGS } from "./modules.js";
+import { icon } from "./icons.js";
+import { logo } from "./logo.js";
+
+const $ = (s, r = document) => r.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const app = $("#app");
+
+// Lokale Vorschau ohne Anmeldung – nur auf dem eigenen Rechner (localhost), nie online.
+const LOCAL = ["localhost", "127.0.0.1"].includes(location.hostname);
+const PREVIEW = LOCAL && new URLSearchParams(location.search).has("preview");
+
+const sb = window.supabase?.createClient(SUPABASE_URL, SUPABASE_KEY, {
+  auth: { persistSession: true, autoRefreshToken: true, storageKey: "coal-hub-auth" },
+});
+
+const state = {
+  session: null,
+  settings: structuredClone(DEFAULT_SETTINGS),
+  route: "home",
+};
+
+/* ---------------- Einstellungen ---------------- */
+const CACHE_KEY = "coal-hub-settings";
+function mergeSettings(raw) {
+  const s = structuredClone(DEFAULT_SETTINGS);
+  if (!raw || typeof raw !== "object") return s;
+  if (PALETTE.some((p) => p.key === raw.hubColor)) s.hubColor = raw.hubColor;
+  for (const m of MODULES) {
+    const v = raw.moduleColors?.[m.key];
+    if (PALETTE.some((p) => p.key === v)) s.moduleColors[m.key] = v;
+  }
+  const g = Number(raw.glass);
+  if (Number.isFinite(g)) s.glass = Math.min(100, Math.max(0, g));
+  return s;
+}
+function loadCachedSettings() {
+  try { state.settings = mergeSettings(JSON.parse(localStorage.getItem(CACHE_KEY) || "null")); } catch {}
+}
+async function loadSettings() {
+  if (!sb || PREVIEW || !state.session) return;
+  const { data, error } = await sb.from("hub_settings").select("data").maybeSingle();
+  if (!error && data) {
+    state.settings = mergeSettings(data.data);
+    try { localStorage.setItem(CACHE_KEY, JSON.stringify(state.settings)); } catch {}
+  }
+}
+let saveTimer = null;
+function saveSettings() {
+  try { localStorage.setItem(CACHE_KEY, JSON.stringify(state.settings)); } catch {}
+  clearTimeout(saveTimer);
+  setSaved("Speichert …");
+  saveTimer = setTimeout(async () => {
+    if (!sb || PREVIEW || !state.session) { setSaved("Gespeichert (nur in diesem Browser)"); return; }
+    const { error } = await sb.from("hub_settings").upsert({
+      user_id: state.session.user.id, data: state.settings, updated_at: new Date().toISOString(),
+    });
+    setSaved(error ? "Nicht gespeichert – bitte erneut versuchen" : "Gespeichert");
+  }, 500);
+}
+function setSaved(t) { const el = $("#saved"); if (el) el.textContent = t; }
+
+/* ---------------- Farben & Glas ---------------- */
+function accentFor(route) {
+  const m = moduleByKey(route);
+  return colorHex(m ? state.settings.moduleColors[m.key] : state.settings.hubColor);
+}
+function applyTheme() {
+  const r = document.documentElement.style;
+  const hex = accentFor(state.route);
+  r.setProperty("--accent", hex);
+  r.setProperty("--lift", (state.settings.glass / 100).toFixed(2));
+  const meta = $('meta[name="theme-color"]');
+  if (meta) meta.content = "#1B1B1B";
+}
+const modColor = (m) => colorHex(state.settings.moduleColors[m.key]);
+
+/* ---------------- Datum ---------------- */
+const WD = ["Sonntag", "Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag"];
+const MON = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"];
+function greeting(h) { return h < 5 ? "Gute Nacht" : h < 11 ? "Guten Morgen" : h < 17 ? "Hallo" : h < 22 ? "Guten Abend" : "Gute Nacht"; }
+
+/* ---------------- Navigation ---------------- */
+function rail() {
+  const link = (route, ico, label, color) => {
+    const cur = state.route === route ? ' aria-current="page"' : "";
+    return `<a href="#/${route === "home" ? "" : route}"${cur} style="--c:${color}" aria-label="${esc(label)}">${icon(ico)}<span class="tip">${esc(label)}</span></a>`;
+  };
+  return `<aside class="rail"><div class="rail-in glass">
+    <a href="#/" class="logo" aria-label="Startseite">${logo(36)}</a>
+    ${MODULES.map((m) => link(m.key, m.icon, m.name, modColor(m))).join("")}
+    <span class="sep"></span>
+    ${link("einstellungen", "settings", "Einstellungen", colorHex(state.settings.hubColor))}
+  </div></aside>`;
+}
+function topbar() {
+  const m = moduleByKey(state.route);
+  const title = state.route === "home" ? `<span class="wordmark" style="font-size:20px">COAL<span>.</span></span>`
+    : state.route === "einstellungen" ? `${icon("settings")}Einstellungen`
+    : `${icon(m.icon)}${esc(m.short || m.name)}`;
+  return `<header class="topbar"><div class="tb-in glass">
+    ${state.route === "home" ? `<a href="#/" aria-label="Startseite">${logo(28)}</a>` : `<a href="#/" aria-label="Zur Startseite">${icon("back")}</a>`}
+    <span class="title">${title}</span>
+    <button type="button" data-act="sheet" aria-label="Module öffnen">${icon("grid")}</button>
+  </div></header>`;
+}
+function openSheet() {
+  const bg = document.createElement("div");
+  bg.className = "sheet-bg";
+  bg.innerHTML = `<div class="sheet glass" role="dialog" aria-label="Module"><div class="grab"></div><nav>
+    ${MODULES.map((m) => `<a href="#/${m.key}" style="--c:${modColor(m)}"><span class="ti">${icon(m.icon)}</span>${esc(m.short || m.name)}</a>`).join("")}
+    <a href="#/einstellungen" style="--c:${colorHex(state.settings.hubColor)}"><span class="ti">${icon("settings")}</span>Einstellungen</a>
+  </nav></div>`;
+  const close = () => bg.remove();
+  bg.addEventListener("click", (e) => { if (e.target === bg || e.target.closest("a")) close(); });
+  document.addEventListener("keydown", function k(e) { if (e.key === "Escape") { close(); document.removeEventListener("keydown", k); } });
+  document.body.append(bg);
+  bg.querySelector("a")?.focus();
+}
+
+/* ---------------- Ansichten ---------------- */
+function viewHome() {
+  const now = new Date();
+  const name = state.session?.user?.user_metadata?.name || "";
+  const tile = (m) => `<a class="tile glass ${m.stage === "later" ? "later" : ""}" href="#/${m.key}" style="--c:${modColor(m)}">
+      <span class="ti">${icon(m.icon)}</span>
+      <span><span class="tn"><span class="tn-l">${esc(m.name)}</span><span class="tn-s">${esc(m.short || m.name)}</span></span>${m.stage === "later" ? `<span class="ts">kommt später</span>` : ""}</span>
+    </a>`;
+  const panel = (key, title, text, sub, wide = false) => {
+    const m = moduleByKey(key);
+    return `<section class="panel glass ${wide ? "wide" : ""}" style="--c:${modColor(m)}">
+      <h2>${icon(m.icon)}${esc(title)}<a href="#/${key}">${esc(m.short || m.name)} öffnen${icon("arrow")}</a></h2>
+      <p class="empty">${text}<small>${sub}</small></p>
+    </section>`;
+  };
+  return `
+    <div class="hello">
+      <div><h1 class="day">${WD[now.getDay()]}</h1><p class="date">${now.getDate()}. ${MON[now.getMonth()]} ${now.getFullYear()}</p></div>
+      <p class="greet">${greeting(now.getHours())}${name ? `, <b>${esc(name)}</b>` : ""}.</p>
+    </div>
+    <nav class="tiles" aria-label="Module">${MODULES.map(tile).join("")}</nav>
+    <div class="today">
+      ${panel("kalender", "Termine heute", "Hier stehen deine Termine von heute, sobald der Apple Kalender verbunden ist.", "Die Verbindung kommt mit dem Kalender-Modul.")}
+      ${panel("todos", "Heute fällig", "Hier erscheinen To-dos für heute, Termin-To-dos und Deadlines – Überfälliges zuerst.", "Kommt mit dem To-do-Modul.")}
+      ${panel("habits", "Habits heute", "Hier hakst du deine Habits von heute direkt ab.", "Kommt mit dem Habit Tracker.")}
+      ${panel("projekte", "Aktive Projekte", "Hier siehst du deine aktiven Projekte mit dem jeweils nächsten Schritt.", "Kommt mit dem Projekt-Modul.")}
+    </div>`;
+}
+
+function viewModule(m) {
+  const v1 = m.stage === "v1";
+  return `
+    <header class="mod-head">
+      <span class="ti">${icon(m.icon)}</span>
+      <div><h1>${esc(m.name)}</h1><span class="chip"><i></i>${v1 ? "Teil von Version 1 – wird gerade gebaut" : "Kommt nach Version 1"}</span></div>
+    </header>
+    <section class="mod-body glass">
+      <p class="lead">${esc(m.intro)}</p>
+      <p>${v1 ? "Dieses Modul ist angelegt und bekommt als Nächstes seinen Inhalt." : "Das Modul ist schon angelegt, damit alles an seinem Platz ist. Inhalte folgen nach Version 1."}</p>
+    </section>`;
+}
+
+function viewSettings() {
+  const s = state.settings;
+  const swatches = (target, current) => `<div class="swatches" role="radiogroup">
+    ${PALETTE.map((p) => `<button type="button" class="sw" role="radio" aria-checked="${p.key === current}" aria-label="${esc(p.name)}" title="${esc(p.name)}" style="--s:${p.hex}" data-act="color" data-target="${target}" data-color="${p.key}"></button>`).join("")}
+  </div>`;
+  const row = (label, ico, target, current) => `<div class="colrow" style="--c:${colorHex(current)}">
+      <span class="lbl">${icon(ico)}${esc(label)}</span>${swatches(target, current)}</div>`;
+  return `
+    <header class="mod-head"><span class="ti">${icon("settings")}</span><div><h1>Einstellungen</h1></div></header>
+    <div class="set">
+      <section class="glass">
+        <h2>Farben</h2>
+        <p class="hint">Jeder Bereich hat genau eine Akzentfarbe. Orange ist die Farbe des Hubs.</p>
+        ${row("Hub", "home", "hub", s.hubColor)}
+        ${MODULES.map((m) => row(m.name, m.icon, m.key, s.moduleColors[m.key])).join("")}
+      </section>
+      <section class="glass">
+        <h2>Glas</h2>
+        <p class="hint">Der Hub bleibt dunkel. Mit dem Regler wird das Glas heller und milchiger.</p>
+        <div class="range">${icon("sun")}<input type="range" min="0" max="100" step="5" value="${s.glass}" data-act="glass" aria-label="Helligkeit des Glases"></div>
+      </section>
+      <section class="glass">
+        <div class="row-end">
+          <button type="button" class="btn" data-act="reset">Auf Standard zurücksetzen</button>
+          <span class="saved" id="saved" aria-live="polite"></span>
+        </div>
+      </section>
+      <section class="glass">
+        <div class="row-end">
+          <span class="saved">${esc(state.session?.user?.email || (PREVIEW ? "Vorschau ohne Anmeldung" : ""))} · Version ${APP_VERSION}</span>
+          <button type="button" class="btn" data-act="logout">${icon("logout")}Abmelden</button>
+        </div>
+      </section>
+    </div>`;
+}
+
+function viewLogin(msg = "") {
+  return `<div class="embers" aria-hidden="true"><i></i><i></i><i></i></div>
+  <main class="login"><form class="login-card glass" data-form="login">
+    <div class="brand">${logo(40)}<span class="wordmark">COAL<span>.</span></span></div>
+    <h1>Anmelden</h1>
+    <p>Mit demselben Konto wie die Gym-App.</p>
+    <label class="field">E-Mail<input type="email" name="email" autocomplete="username" required></label>
+    <label class="field">Passwort<input type="password" name="password" autocomplete="current-password" required></label>
+    <p class="err" role="alert">${esc(msg)}</p>
+    <button class="btn pri" type="submit">Anmelden</button>
+  </form></main>`;
+}
+
+/* ---------------- Rendern ---------------- */
+function render() {
+  applyTheme();
+  if (!state.session && !PREVIEW) { app.innerHTML = viewLogin(); return; }
+  const m = moduleByKey(state.route);
+  const body = state.route === "home" ? viewHome() : state.route === "einstellungen" ? viewSettings() : viewModule(m);
+  const title = state.route === "home" ? "coal Hub" : state.route === "einstellungen" ? "Einstellungen · coal Hub" : `${m.name} · coal Hub`;
+  document.title = title;
+  app.innerHTML = `<div class="embers" aria-hidden="true"><i></i><i></i><i></i></div>
+    <div class="shell">${rail()}<div>${topbar()}<main class="main" id="main">${body}</main></div></div>`;
+}
+
+function route() {
+  const r = location.hash.replace(/^#\/?/, "").split("/")[0];
+  state.route = r === "" ? "home" : moduleByKey(r) || r === "einstellungen" ? r : "home";
+  render();
+  window.scrollTo(0, 0);
+}
+
+/* ---------------- Ereignisse ---------------- */
+app.addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-act]");
+  if (!b) return;
+  const act = b.dataset.act;
+  if (act === "sheet") openSheet();
+  if (act === "color") {
+    const t = b.dataset.target, c = b.dataset.color;
+    if (t === "hub") state.settings.hubColor = c; else state.settings.moduleColors[t] = c;
+    saveSettings(); render(); setSaved("Speichert …");
+  }
+  if (act === "reset") { state.settings = structuredClone(DEFAULT_SETTINGS); saveSettings(); render(); setSaved("Speichert …"); }
+  if (act === "logout") { if (sb) await sb.auth.signOut(); state.session = null; render(); }
+});
+app.addEventListener("input", (e) => {
+  if (e.target.dataset.act === "glass") {
+    state.settings.glass = Number(e.target.value);
+    applyTheme(); saveSettings();
+  }
+});
+app.addEventListener("submit", async (e) => {
+  const f = e.target;
+  if (f.dataset.form !== "login") return;
+  e.preventDefault();
+  const err = f.querySelector(".err"), btn = f.querySelector("button");
+  if (!sb) { err.textContent = "Die Verbindung zur Datenbank konnte nicht geladen werden. Seite neu laden."; return; }
+  btn.disabled = true; btn.textContent = "Meldet an …"; err.textContent = "";
+  const { data, error } = await sb.auth.signInWithPassword({ email: f.email.value.trim(), password: f.password.value });
+  if (error) {
+    err.textContent = error.message?.includes("Invalid login") ? "E-Mail oder Passwort stimmt nicht." : "Anmeldung fehlgeschlagen: " + error.message;
+    btn.disabled = false; btn.textContent = "Anmelden"; return;
+  }
+  state.session = data.session;
+  await loadSettings();
+  route();
+});
+addEventListener("hashchange", route);
+
+/* ---------------- Start ---------------- */
+(async () => {
+  loadCachedSettings();
+  if (sb && !PREVIEW) {
+    const { data } = await sb.auth.getSession();
+    state.session = data.session;
+    sb.auth.onAuthStateChange((_ev, session) => { const had = !!state.session; state.session = session; if (had !== !!session) route(); });
+    if (state.session) await loadSettings();
+  }
+  route();
+  if ("serviceWorker" in navigator && !LOCAL) navigator.serviceWorker.register("./sw.js").catch(() => {});
+})();
