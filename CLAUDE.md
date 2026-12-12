@@ -17,11 +17,20 @@ Zentrale Web-App (PWA) des Productivity Systems: Kalender, To-dos, Habit Tracker
 - `js/core.js` – Zustand, Supabase-Client, Datum, Rückmeldungen (Toast)
 - `js/data.js` – Datenschicht (Laden, Live-Abgleich, optimistisches Schreiben; Vorschau-Daten lokal)
 - `js/todos.js` – To-do-Modul (Liste, Filter, Bearbeiten, Wiederholung, Typen in den Einstellungen)
+- `js/projects.js` – Projekt-Modul (Graph mit Ziehen/Zoomen/Verbinden, Liste, Board mit Ziehen, Detail mit Zielen, Links, To-dos, Arbeitstagen, Logbuch, Notizen; Kategorien/Status in den Einstellungen)
+- `js/logo.js`, `brand/coal-mark.svg` – Zeichen und Wortmarke
 - `js/modules.js` – Module, Farbpalette, Standard-Einstellungen
 - `sw.js`, `manifest.webmanifest`, `icons/` – installierbare App
 
 ## Datenbank
-- `hub_settings` (user_id, data jsonb, updated_at) – Modulfarben, Glas-Helligkeit
-- `projects` – Grundform (name, category, status, next_step, summary, pos_x/pos_y, sort); wird mit dem Projekt-Modul erweitert
+- `hub_settings` (user_id, data jsonb, updated_at) – Modulfarben, Glas-Helligkeit, projectCategories [{key,name,color}], projectStatuses [{key,name,kind}]
+- `projects` – name, category (Key), status (Key), next_step, summary (= Grundablauf), links jsonb [{type,title,url}], pos_x/pos_y (Graph), sort
+- `project_goals` – project_id, title, target_date, done_at, sort
+- `project_edges` – a, b (ungerichtete Verknüpfung, von Hand)
+- `project_logs` – project_id, day, text, minutes (ca.), source (claude | github | manuell)
+- `notes` – project_id (null = frei), title, body
 - `todo_types` – name, kind (projekt | privat | besorgung | erinnerung | eigen), sort
 - `todos` – title, type_id (null = Inbox), project_id, mode (tag | termin | frei), day, day_time, deadline_date, deadline_time, priority 0–3, recurrence {freq}, note, done_at; im Realtime-Publikat
+
+## Logbuch-Pflicht für Claude
+Nach jeder Arbeitssitzung an einem Projekt trägt Claude eine Zeile in `project_logs` ein (source = 'claude', minutes = geschätzt aus den Uhrzeiten der Nachrichten, Pausen über ca. 30 min abgezogen) und aktualisiert bei Bedarf `projects.next_step` und erledigte `project_goals`.

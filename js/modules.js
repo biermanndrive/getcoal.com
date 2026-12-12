@@ -51,8 +51,31 @@ export const PALETTE = [
 
 export const colorHex = (key) => (PALETTE.find((p) => p.key === key) || PALETTE[0]).hex;
 
+// Projekt-Kategorien und -Status (anpassbar in den Einstellungen). Farbe der Kategorie = Farbe im Projekt-Graph.
+export const DEFAULT_CATEGORIES = [
+  { key: "zuhause", name: "Zuhause", color: "beige" },
+  { key: "uni", name: "Uni", color: "hellblau" },
+  { key: "arbeit", name: "Arbeit", color: "weiss" },
+  { key: "software", name: "Software", color: "gelb" },
+  { key: "content", name: "Content", color: "pink" },
+  { key: "business", name: "Business", color: "orange" },
+  { key: "sonstiges", name: "Sonstiges", color: "violett" },
+];
+// kind steuert die Darstellung: offen (normal), idee (gestrichelt), ruhend (blass), zu (abgeschlossen)
+export const DEFAULT_STATUSES = [
+  { key: "idee", name: "Idee", kind: "idee" },
+  { key: "geplant", name: "Geplant", kind: "offen" },
+  { key: "aktiv", name: "Aktiv", kind: "aktiv" },
+  { key: "wartet", name: "Wartet", kind: "ruhend" },
+  { key: "pausiert", name: "Pausiert", kind: "ruhend" },
+  { key: "fertig", name: "Fertig", kind: "zu" },
+  { key: "verworfen", name: "Verworfen", kind: "zu" },
+];
+
 export const DEFAULT_SETTINGS = {
   hubColor: "orange",
   moduleColors: Object.fromEntries(MODULES.map((m) => [m.key, m.color])),
   glass: 0, // 0 = dunkel, 100 = am hellsten
+  projectCategories: DEFAULT_CATEGORIES,
+  projectStatuses: DEFAULT_STATUSES,
 };

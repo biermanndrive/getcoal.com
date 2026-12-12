@@ -5,6 +5,7 @@ import { logo, wordmark, installLogoSymbol } from "./logo.js";
 import { $, esc, LOCAL, PREVIEW, sb, state, WDS, MONS } from "./core.js";
 import { loadAll, onData, subscribe, unsubscribe } from "./data.js";
 import * as todos from "./todos.js";
+import * as projects from "./projects.js";
 
 const app = $("#app");
 
@@ -20,6 +21,9 @@ function mergeSettings(raw) {
   }
   const g = Number(raw.glass);
   if (Number.isFinite(g)) s.glass = Math.min(100, Math.max(0, g));
+  const okList = (l) => Array.isArray(l) && l.length && l.every((x) => x && typeof x.key === "string" && typeof x.name === "string");
+  if (okList(raw.projectCategories)) s.projectCategories = raw.projectCategories.map((c) => ({ ...c, color: PALETTE.some((p) => p.key === c.color) ? c.color : "weiss" }));
+  if (okList(raw.projectStatuses)) s.projectStatuses = raw.projectStatuses;
   return s;
 }
 function loadCachedSettings() {
@@ -132,7 +136,7 @@ function viewHome() {
       ${panel("kalender", "Termine heute", "Hier stehen deine Termine von heute, sobald der Apple Kalender verbunden ist.", "Die Verbindung kommt mit dem Kalender-Modul.")}
       ${panel("todos", "Heute fällig", "", "", false, todos.homePanel())}
       ${panel("habits", "Habits heute", "Hier hakst du deine Habits von heute direkt ab.", "Kommt mit dem Habit Tracker.")}
-      ${panel("projekte", "Aktive Projekte", "Hier siehst du deine aktiven Projekte mit dem jeweils nächsten Schritt.", "Kommt mit dem Projekt-Modul.")}
+      ${panel("projekte", "Aktive Projekte", "", "", false, projects.homePanel())}
     </div>`;
 }
 
@@ -171,6 +175,7 @@ function viewSettings() {
         <div class="range">${icon("sun")}<input type="range" min="0" max="100" step="5" value="${s.glass}" data-act="glass" aria-label="Helligkeit des Glases"></div>
       </section>
       ${todos.settingsSection()}
+      ${projects.settingsSection()}
       <section class="glass">
         <div class="row-end">
           <button type="button" class="btn" data-act="reset">Farben und Glas zurücksetzen</button>
@@ -206,6 +211,7 @@ function mainHtml() {
   if (state.route === "home") return viewHome();
   if (state.route === "einstellungen") return viewSettings();
   if (state.route === "todos") return todos.view();
+  if (state.route === "projekte") return projects.view(state.sub);
   return viewModule(m);
 }
 function render() {
@@ -215,7 +221,9 @@ function render() {
   document.title = state.route === "home" ? "coal Hub" : state.route === "einstellungen" ? "Einstellungen · coal Hub" : `${m.name} · coal Hub`;
   app.innerHTML = `<div class="embers" aria-hidden="true"><i></i><i></i><i></i></div>
     <div class="shell">${rail()}<div>${topbar()}<main class="main" id="main">${mainHtml()}</main></div></div>`;
+  afterRender();
 }
+function afterRender() { if (state.route === "projekte") projects.mount(state.sub); }
 /** Nur den Inhalt neu zeichnen und dabei Fokus, Eingabe und offene Bereiche behalten. */
 function renderMain(focusSel = null) {
   const main = $("#main");
@@ -223,18 +231,22 @@ function renderMain(focusSel = null) {
   const a = document.activeElement;
   let sel = focusSel, caret = null, val = null;
   if (!sel && a && main.contains(a)) {
-    if (a.dataset.id && a.dataset.act) sel = `[data-act="${a.dataset.act}"][data-id="${a.dataset.id}"]`;
+    const dk = ["pf", "gf", "nf"].find((k) => a.dataset[k]);
+    if (dk) sel = `[data-${dk}="${a.dataset[dk]}"]${a.dataset.id ? `[data-id="${a.dataset.id}"]` : ""}`;
+    else if (a.dataset.act && a.dataset.i != null) sel = `[data-act="${a.dataset.act}"][data-kind="${a.dataset.kind}"][data-i="${a.dataset.i}"]`;
+    else if (a.dataset.id && a.dataset.act) sel = `[data-act="${a.dataset.act}"][data-id="${a.dataset.id}"]`;
     else if (a.name && a.form?.dataset.ctx) sel = `form[data-ctx="${a.form.dataset.ctx}"]${a.form.dataset.project ? `[data-project="${a.form.dataset.project}"]` : ""} [name="${a.name}"]`;
     else if (a.name && a.form?.dataset.form) sel = `form[data-form="${a.form.dataset.form}"] [name="${a.name}"]`;
     else if (a.dataset.act) sel = `[data-act="${a.dataset.act}"]${a.dataset.f ? `[data-f="${a.dataset.f}"]` : ""}`;
     if ("selectionStart" in a) { try { caret = a.selectionStart; } catch {} }
-    if (a.tagName === "INPUT" && a.type !== "range") val = a.value;
+    if ((a.tagName === "INPUT" && !["range", "date", "time", "number"].includes(a.type)) || a.tagName === "TEXTAREA") val = a.value;
   }
   const openDetails = [...main.querySelectorAll("details[open]")].map((d) => d.className);
   const y = window.scrollY;
   main.innerHTML = mainHtml();
   openDetails.forEach((c) => main.querySelector(`details.${c.split(" ").join(".")}`)?.setAttribute("open", ""));
   window.scrollTo(0, y);
+  afterRender();
   if (sel) {
     const el = main.querySelector(sel);
     if (el) {
@@ -246,8 +258,9 @@ function renderMain(focusSel = null) {
 }
 
 function route() {
-  const r = location.hash.replace(/^#\/?/, "").split("/")[0];
+  const [r, sub] = location.hash.replace(/^#\/?/, "").split("/");
   state.route = r === "" ? "home" : moduleByKey(r) || r === "einstellungen" ? r : "home";
+  state.sub = sub ? decodeURIComponent(sub) : null;
   render();
   window.scrollTo(0, 0);
 }
@@ -257,6 +270,8 @@ app.addEventListener("click", async (e) => {
   const b = e.target.closest("[data-act]");
   if (!b) return;
   const act = b.dataset.act;
+  if (act.startsWith("pset-")) { if (projects.onSettings(b, "click", saveSettings) === "render") renderMain(); return; }
+  if (/^(proj|goal|link|edge|log|note)-/.test(act)) { if ((await projects.onClick(b, state.sub)) === "render") renderMain(); return; }
   if (act.startsWith("todo-type")) { await todos.onSettingsClick(b); return; }
   if (act.startsWith("todo")) { if ((await todos.onClick(b)) === "render") renderMain(); return; }
   if (act === "sheet") openSheet();
@@ -265,14 +280,19 @@ app.addEventListener("click", async (e) => {
     if (t === "hub") state.settings.hubColor = c; else state.settings.moduleColors[t] = c;
     saveSettings(); render(); setSaved("Speichert …");
   }
-  if (act === "reset") { state.settings = structuredClone(DEFAULT_SETTINGS); saveSettings(); render(); setSaved("Speichert …"); }
+  if (act === "reset") { const d = structuredClone(DEFAULT_SETTINGS); Object.assign(state.settings, { hubColor: d.hubColor, moduleColors: d.moduleColors, glass: d.glass }); saveSettings(); render(); setSaved("Speichert …"); }
   if (act === "logout") { unsubscribe(); if (sb) await sb.auth.signOut(); state.session = null; render(); }
 });
-app.addEventListener("change", (e) => {
-  if (e.target.dataset.act?.startsWith("todo") && todos.onChange(e.target) === "render") renderMain();
+app.addEventListener("change", async (e) => {
+  const el = e.target, act = el.dataset.act || "";
+  if (act.startsWith("todo") && todos.onChange(el) === "render") renderMain();
+  if (act.startsWith("pset-")) { if (projects.onSettings(el, "change", saveSettings) === "render") renderMain(); return; }
+  if (act === "proj-sort" || act === "edge-add" || el.dataset.pf || el.dataset.gf) { if ((await projects.onChange(el, state.sub)) === "render") renderMain(); }
 });
 app.addEventListener("input", (e) => {
   if (e.target.dataset.act === "todo-type-name") { todos.onSettingsInput(e.target); return; }
+  if (e.target.dataset.act === "pset-name") { projects.onSettings(e.target, "input", saveSettings); return; }
+  if (projects.onInput(e.target, state.sub)) return;
   if (e.target.dataset.act === "glass") {
     state.settings.glass = Number(e.target.value);
     applyTheme(); saveSettings();
@@ -281,6 +301,8 @@ app.addEventListener("input", (e) => {
 app.addEventListener("submit", async (e) => {
   const f = e.target;
   if (f.dataset.form === "todo-add") { e.preventDefault(); const sel = await todos.onSubmit(f); if (sel) $(sel)?.focus(); return; }
+  if (["proj-new", "goal-add", "link-add", "log-add", "note-add"].includes(f.dataset.form)) { e.preventDefault(); const sel = await projects.onSubmit(f, state.sub); if (f.dataset.form === "link-add" || f.dataset.form === "log-add") f.reset?.(); if (sel) $(sel)?.focus(); return; }
+  if (f.dataset.form === "pset-add") { e.preventDefault(); projects.onSettingsAdd(f, saveSettings); renderMain(`form[data-form="pset-add"][data-kind="${f.dataset.kind}"] input`); return; }
   if (f.dataset.form === "todo-type-add") { e.preventDefault(); await todos.onTypeAdd(f); $('form[data-form="todo-type-add"] input')?.focus(); return; }
   if (f.dataset.form !== "login") return;
   e.preventDefault();
@@ -310,6 +332,7 @@ addEventListener("hashchange", route);
     if (state.session) await loadSettings();
   }
   route();
+  projects.setRerender(() => renderMain());
   onData(() => { if (state.session || PREVIEW) { renderMain(); todos.refreshEditor(); } });
   if (state.session || PREVIEW) { await loadAll(); subscribe(); }
   // Beim Zurückkehren zur App frisch laden (z. B. Änderungen vom iPhone)

@@ -2,12 +2,13 @@
 // In der lokalen Vorschau (?preview auf localhost) liegen die Daten nur im Browser.
 import { sb, PREVIEW, state, toast, today, addDays } from "./core.js";
 
-export const db = { projects: [], todoTypes: [], todos: [], loaded: false };
+export const db = { projects: [], todoTypes: [], todos: [], projectGoals: [], projectEdges: [], projectLogs: [], notes: [], loaded: false };
 const listeners = new Set();
 export const onData = (fn) => listeners.add(fn);
 const emit = () => listeners.forEach((fn) => fn());
 
-const TABLES = { projects: "projects", todoTypes: "todo_types", todos: "todos" };
+const TABLES = { projects: "projects", todoTypes: "todo_types", todos: "todos", projectGoals: "project_goals", projectEdges: "project_edges", projectLogs: "project_logs", notes: "notes" };
+const LIVE = ["projects", "todos", "projectGoals", "projectEdges", "projectLogs", "notes"];
 const uuid = () => crypto.randomUUID();
 const nowIso = () => new Date().toISOString();
 
@@ -32,27 +33,40 @@ function previewSeed() {
     td("Idee: Kanal-Intro skizzieren", {}),
     td("Wochenplanung", { type_id: types[1].id, mode: "tag", day: addDays(T, 1), recurrence: { freq: "weekly", interval: 1 } }),
   ];
-  return { projects, todoTypes: types, todos };
+  const id = (n) => projects.find((x) => x.name === n).id;
+  const e = (a, b) => ({ id: uuid(), a: id(a), b: id(b) });
+  const projectEdges = [e("Gym-App", "coal"), e("Gym-App", "Habit Tracker"), e("Better Chrome", "coal"), e("Habit Tracker", "coal"), e("Marskolonie", "biermann"), e("coal", "biermann"), e("coal Hub", "coal")];
+  Object.assign(projects[6], { summary: "Zentrale Web-App des Productivity Systems. Planung → Grundgerüst → Module nacheinander → Version 1.", next_step: "Projekt-Modul fertigstellen", links: [{ type: "github", title: "getcoal.com", url: "https://github.com/biermanndrive/getcoal.com" }] });
+  const g = (pid, title, o = {}) => ({ id: uuid(), project_id: id(pid), title, target_date: null, done_at: null, sort: 0, created_at: nowIso(), ...o });
+  const projectGoals = [g("coal Hub", "Spezifikation fertig", { done_at: nowIso(), sort: 1 }), g("coal Hub", "To-dos nutzbar", { done_at: nowIso(), sort: 2 }), g("coal Hub", "Projekte nutzbar", { sort: 3 }), g("coal Hub", "Version 1", { target_date: addDays(T, 30), sort: 4 })];
+  const l = (pid, day, text, minutes, source) => ({ id: uuid(), project_id: id(pid), day, text, minutes, source, created_at: nowIso() });
+  const projectLogs = [l("coal Hub", addDays(T, -1), "Gesamtstruktur und Spezifikation geplant", 90, "claude"), l("coal Hub", T, "Grundgerüst, To-do-Modul und Marke umgesetzt", 120, "claude"), l("Gym-App", addDays(T, -2), "Design-Vorschau erstellt", 60, "claude")];
+  const notes = [{ id: uuid(), project_id: id("coal Hub"), title: null, body: "Logo und Farben kommen aus dem Design System „coal“.", created_at: nowIso(), updated_at: nowIso() }];
+  return { projects, todoTypes: types, todos, projectGoals, projectEdges, projectLogs, notes };
 }
 function previewLoad() {
-  try { const d = JSON.parse(localStorage.getItem(PREVIEW_KEY) || "null"); if (d) return d; } catch {}
+  try { const d = JSON.parse(localStorage.getItem(PREVIEW_KEY) || "null"); if (d && d.projectEdges) return d; } catch {}
   const d = previewSeed(); previewSave(d); return d;
 }
 function previewSave(d = db) {
-  try { localStorage.setItem(PREVIEW_KEY, JSON.stringify({ projects: d.projects, todoTypes: d.todoTypes, todos: d.todos })); } catch {}
+  try { localStorage.setItem(PREVIEW_KEY, JSON.stringify(Object.fromEntries(Object.keys(TABLES).map((k) => [k, d[k]])))); } catch {}
 }
 
 /* ---------- Laden ---------- */
 export async function loadAll() {
   if (PREVIEW) { Object.assign(db, previewLoad(), { loaded: true }); emit(); return; }
   if (!sb || !state.session) return;
-  const [p, t, d] = await Promise.all([
+  const [p, t, d, g, e, l, n] = await Promise.all([
     sb.from("projects").select("*").order("sort"),
     sb.from("todo_types").select("*").order("sort"),
     sb.from("todos").select("*").or(`done_at.is.null,done_at.gte.${addDays(today(), -30)}`).order("created_at"),
+    sb.from("project_goals").select("*").order("sort"),
+    sb.from("project_edges").select("*"),
+    sb.from("project_logs").select("*").gte("day", addDays(today(), -400)).order("day"),
+    sb.from("notes").select("*").order("created_at"),
   ]);
-  if (p.error || t.error || d.error) { toast("Daten konnten nicht geladen werden. Verbindung prüfen."); return; }
-  db.projects = p.data; db.todoTypes = t.data; db.todos = d.data; db.loaded = true;
+  if ([p, t, d, g, e, l, n].some((r) => r.error)) { toast("Daten konnten nicht geladen werden. Verbindung prüfen."); return; }
+  Object.assign(db, { projects: p.data, todoTypes: t.data, todos: d.data, projectGoals: g.data, projectEdges: e.data, projectLogs: l.data, notes: n.data, loaded: true });
   if (!db.todoTypes.length) await seedTypes();
   emit();
 }
@@ -68,15 +82,19 @@ async function seedTypes() {
 let channel = null;
 export function subscribe() {
   if (PREVIEW || !sb || !state.session || channel) return;
-  channel = sb.channel("hub-todos").on("postgres_changes", { event: "*", schema: "public", table: "todos" }, (msg) => {
-    if (pending.has(msg.new?.id || msg.old?.id)) return; // eigene Änderung, schon eingetragen
-    if (msg.eventType === "DELETE") db.todos = db.todos.filter((x) => x.id !== msg.old.id);
-    else {
-      const i = db.todos.findIndex((x) => x.id === msg.new.id);
-      if (i >= 0) db.todos[i] = msg.new; else db.todos.push(msg.new);
-    }
-    emit();
-  }).subscribe();
+  channel = sb.channel("hub-live");
+  for (const key of LIVE) {
+    channel.on("postgres_changes", { event: "*", schema: "public", table: TABLES[key] }, (msg) => {
+      if (pending.has(msg.new?.id || msg.old?.id)) return; // eigene Änderung, schon eingetragen
+      if (msg.eventType === "DELETE") db[key] = db[key].filter((x) => x.id !== msg.old.id);
+      else {
+        const i = db[key].findIndex((x) => x.id === msg.new.id);
+        if (i >= 0) db[key][i] = msg.new; else db[key].push(msg.new);
+      }
+      emit();
+    });
+  }
+  channel.subscribe();
 }
 export function unsubscribe() { if (channel) { sb.removeChannel(channel); channel = null; } }
 
