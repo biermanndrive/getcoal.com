@@ -2,9 +2,9 @@
 // Seiten und App-Dateien: erst Netz, bei fehlender Verbindung aus dem Speicher.
 // Schriften, Symbole und Bibliotheken: aus dem Speicher (ändern sich selten).
 // Anfragen an Supabase werden nie zwischengespeichert.
-const CACHE = "coal-hub-v0.2.0";
+const CACHE = "coal-hub-v0.2.1";
 const SHELL = ["./", "index.html", "css/app.css", "js/app.js", "js/core.js", "js/data.js", "js/todos.js", "js/config.js", "js/modules.js", "js/icons.js", "js/logo.js",
-  "vendor/supabase.js", "vendor/fonts/outfit-latin-wght-normal.woff2", "vendor/fonts/outfit-latin-ext-wght-normal.woff2",
+  "vendor/supabase.js", "vendor/fonts/outfit-latin-wght-normal.woff2", "vendor/fonts/outfit-latin-ext-wght-normal.woff2", "vendor/fonts/geist-mono-latin-wght-normal.woff2", "vendor/fonts/geist-mono-latin-ext-wght-normal.woff2", "brand/coal-mark.svg",
   "manifest.webmanifest", "icons/icon-192.png", "icons/apple-touch-icon.png"];
 
 self.addEventListener("install", (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())); });

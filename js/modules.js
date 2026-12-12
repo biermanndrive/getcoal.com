@@ -33,9 +33,9 @@ export const MODULES = [
 
 export const moduleByKey = (k) => MODULES.find((m) => m.key === k);
 
-// Feste Farbauswahl. Alle Töne haben ungefähr dieselbe Kraft wie das coal-Orange.
+// Feste Farbauswahl. Orange ist das Marken-Orange (#FF6A1F); alle anderen Töne haben ungefähr dieselbe Kraft.
 export const PALETTE = [
-  { key: "orange", name: "Orange", hex: "#F5782A" },
+  { key: "orange", name: "Orange", hex: "#FF6A1F" },
   { key: "rot", name: "Rot", hex: "#F0524D" },
   { key: "pink", name: "Pink", hex: "#EE5B9F" },
   { key: "violett", name: "Violett", hex: "#9F6CF2" },

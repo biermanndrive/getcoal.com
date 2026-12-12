@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="110 110 930 1160" role="img" aria-label="coal">
+  <defs>
+    <linearGradient id="glowside" gradientUnits="userSpaceOnUse" x1="1040" y1="1160" x2="760" y2="860">
+      <stop offset="0" stop-color="#ff6a1f" stop-opacity="0.55"/>
+      <stop offset="0.5" stop-color="#ff6a1f" stop-opacity="0.2"/>
+      <stop offset="1" stop-color="#ff6a1f" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <g stroke-width="2" stroke-linejoin="round">
+    <polygon points="600,160 760,128 785,235 705,320 480,305" fill="#5e5e5e" stroke="#5e5e5e"/>
+    <polygon points="480,305 705,320 740,535 580,470" fill="#474747" stroke="#474747"/>
+    <polygon points="705,320 785,235 915,400 920,570 740,535" fill="#2a2a2a" stroke="#2a2a2a"/>
+    <polygon points="245,430 480,305 580,470 410,790" fill="#5e5e5e" stroke="#5e5e5e"/>
+    <polygon points="245,430 410,790 230,1095 130,800" fill="#474747" stroke="#474747"/>
+    <polygon points="580,470 740,535 790,830 670,1135 470,1050 410,790" fill="#363636" stroke="#363636"/>
+    <polygon points="740,535 920,570 1022,810 790,830" fill="#474747" stroke="#474747"/>
+    <polygon points="790,830 1022,810 975,1070 880,1180 670,1135" fill="#2a2a2a" stroke="#2a2a2a"/>
+    <polygon points="410,790 470,1050 455,1225 230,1095" fill="#2a2a2a" stroke="#2a2a2a"/>
+    <polygon points="470,1050 670,1135 455,1225" fill="#474747" stroke="#474747"/>
+  </g>
+  <polygon points="600,160 760,128 785,235 915,400 920,570 1022,810 975,1070 880,1180 670,1135 455,1225 230,1095 130,800 245,430 480,305" fill="url(#glowside)"/>
+</svg>

@@ -1,8 +1,8 @@
 import { APP_VERSION } from "./config.js";
 import { MODULES, moduleByKey, PALETTE, colorHex, DEFAULT_SETTINGS } from "./modules.js";
 import { icon } from "./icons.js";
-import { logo } from "./logo.js";
-import { $, esc, LOCAL, PREVIEW, sb, state, WD, MON } from "./core.js";
+import { logo, wordmark, installLogoSymbol } from "./logo.js";
+import { $, esc, LOCAL, PREVIEW, sb, state, WDS, MONS } from "./core.js";
 import { loadAll, onData, subscribe, unsubscribe } from "./data.js";
 import * as todos from "./todos.js";
 
@@ -73,7 +73,7 @@ function rail() {
     return `<a href="#/${route === "home" ? "" : route}"${cur} style="--c:${color}" aria-label="${esc(label)}">${icon(ico)}<span class="tip">${esc(label)}</span></a>`;
   };
   return `<aside class="rail"><div class="rail-in glass">
-    <a href="#/" class="logo" aria-label="Startseite">${logo(36)}</a>
+    <a href="#/" class="logo" aria-label="Startseite">${logo(34)}</a>
     ${MODULES.map((m) => link(m.key, m.icon, m.name, modColor(m))).join("")}
     <span class="sep"></span>
     ${link("einstellungen", "settings", "Einstellungen", colorHex(state.settings.hubColor))}
@@ -81,11 +81,11 @@ function rail() {
 }
 function topbar() {
   const m = moduleByKey(state.route);
-  const title = state.route === "home" ? `<span class="wordmark" style="font-size:20px">COAL<span>.</span></span>`
+  const title = state.route === "home" ? wordmark(20)
     : state.route === "einstellungen" ? `${icon("settings")}Einstellungen`
     : `${icon(m.icon)}${esc(m.short || m.name)}`;
   return `<header class="topbar"><div class="tb-in glass">
-    ${state.route === "home" ? `<a href="#/" aria-label="Startseite">${logo(28)}</a>` : `<a href="#/" aria-label="Zur Startseite">${icon("back")}</a>`}
+    ${state.route === "home" ? `<a href="#/" aria-label="Startseite">${logo(26)}</a>` : `<a href="#/" aria-label="Zur Startseite">${icon("back")}</a>`}
     <span class="title">${title}</span>
     <button type="button" data-act="sheet" aria-label="Module öffnen">${icon("grid")}</button>
   </div></header>`;
@@ -121,8 +121,11 @@ function viewHome() {
   };
   return `
     <div class="hello">
-      <div><h1 class="day">${WD[now.getDay()]}</h1><p class="date">${now.getDate()}. ${MON[now.getMonth()]} ${now.getFullYear()}</p></div>
-      <p class="greet">${greeting(now.getHours())}${name ? `, <b>${esc(name)}</b>` : ""}.</p>
+      <div>
+        <p class="label">${WDS[now.getDay()]} · ${now.getDate()}. ${MONS[now.getMonth()]} ${now.getFullYear()}</p>
+        <h1 class="day">${greeting(now.getHours())}${name ? `, ${esc(name)}` : ""}.</h1>
+      </div>
+      <p class="slogan">fuel what matters.</p>
     </div>
     <nav class="tiles" aria-label="Module">${MODULES.map(tile).join("")}</nav>
     <div class="today">
@@ -186,13 +189,14 @@ function viewSettings() {
 function viewLogin(msg = "") {
   return `<div class="embers" aria-hidden="true"><i></i><i></i><i></i></div>
   <main class="login"><form class="login-card glass" data-form="login">
-    <div class="brand">${logo(40)}<span class="wordmark">COAL<span>.</span></span></div>
+    <div class="brand">${logo(46)}${wordmark(34)}</div>
     <h1>Anmelden</h1>
     <p>Mit demselben Konto wie die Gym-App.</p>
     <label class="field">E-Mail<input type="email" name="email" autocomplete="username" required></label>
     <label class="field">Passwort<input type="password" name="password" autocomplete="current-password" required></label>
     <p class="err" role="alert">${esc(msg)}</p>
     <button class="btn pri" type="submit">Anmelden</button>
+    <p class="slogan">fuel what matters.</p>
   </form></main>`;
 }
 
@@ -297,6 +301,7 @@ addEventListener("hashchange", route);
 
 /* ---------------- Start ---------------- */
 (async () => {
+  installLogoSymbol();
   loadCachedSettings();
   if (sb && !PREVIEW) {
     const { data } = await sb.auth.getSession();
