@@ -18,6 +18,9 @@ Zentrale Web-App (PWA) des Productivity Systems: Kalender, To-dos, Habit Tracker
 - `js/data.js` – Datenschicht (Laden, Live-Abgleich, optimistisches Schreiben; Vorschau-Daten lokal)
 - `js/todos.js` – To-do-Modul (Liste, Filter, Bearbeiten, Wiederholung, Typen in den Einstellungen)
 - `js/projects.js` – Projekt-Modul (Graph mit Ziehen/Zoomen/Verbinden, Liste, Board mit Ziehen, Detail mit Zielen, Links, To-dos, Arbeitstagen, Logbuch, Notizen; Kategorien/Status in den Einstellungen)
+- `js/calendar.js` – Kalender-Modul (Tag/Woche bzw. 3 Tage am iPhone, Monat, Liste; Termin-Editor; To-do-Ebene; Kalender ein-/ausblenden; „Termine heute“)
+- `js/cal-util.js` – gemeinsame Kalender-Hilfen (Termine eines Tages, Zeiten, Verknüpfung To-do ↔ Termin)
+- `supabase/functions/calendar-sync/index.ts` – Edge Function: Zwei-Wege-Abgleich mit iCloud (CalDAV). Aufruf aus der App oder per Cron alle 10 Minuten. Bereitstellen über das Supabase-MCP (`deploy_edge_function`, verify_jwt = false, eigene Prüfung).
 - `js/notes.js` – Notizen-Modul (wie Apple Notizen: Liste mit Suche und Filtern, Notiz rechts, erste Zeile = Titel, leere Notizen werden verworfen)
 - `js/logo.js`, `brand/coal-mark.svg` – Zeichen und Wortmarke
 - `js/modules.js` – Module, Farbpalette, Standard-Einstellungen
@@ -31,7 +34,16 @@ Zentrale Web-App (PWA) des Productivity Systems: Kalender, To-dos, Habit Tracker
 - `project_logs` – project_id, day, text, minutes (ca.), source (claude | github | manuell)
 - `notes` – project_id (null = frei), title, body
 - `todo_types` – name, kind (projekt | privat | besorgung | erinnerung | eigen), sort
+- `calendars` – href (CalDAV), name, color, visible (nur im Hub), is_system („System“ = Ziel für neue Termine), ctag, sort
+- `events` – calendar_id, href, uid, instance ('' oder RECURRENCE-ID der Wiederholung), etag, title, location, notes, all_day, start_at/end_at (mit Uhrzeit), start_date/end_date (ganztägig, Ende exklusiv), recurring (im Hub nur lesen), dirty (muss nach Apple), deleted (soll in Apple gelöscht werden), synced_at
+- `todo_event_links` – todo_id, event_uid, event_instance (nur im Hub)
+- `calendar_sync_state` – last_run, last_ok, last_error ('not_configured' = Apple-Zugang fehlt), pushed, pulled (nur lesbar)
+- `private.calendar_owner` – das eine mit Apple verbundene Konto und der Cron-Schlüssel; nur über `public.calendar_owner()` (service_role). Cron-Job `calendar-sync` (pg_cron, */10) ruft `private.run_calendar_sync()` → pg_net → Edge Function.
+- Secrets der Edge Function: `APPLE_ID`, `APPLE_APP_PASSWORD` (app-spezifisches Passwort). Trägt nur der Nutzer selbst im Supabase-Dashboard ein.
 - `todos` – title, type_id (null = Inbox), project_id, mode (tag | termin | frei), day, day_time, deadline_date, deadline_time, priority 0–3, recurrence {freq}, note, done_at; im Realtime-Publikat
+
+## Termine durch Claude
+Termine für den Nutzer legt Claude nur nach Rückfrage im Chat an oder ändert sie (in `events` mit dirty = true, Kalender „System“); der nächste Abgleich schreibt sie nach Apple.
 
 ## Logbuch-Pflicht für Claude
 Nach jeder Arbeitssitzung an einem Projekt trägt Claude eine Zeile in `project_logs` ein (source = 'claude', minutes = geschätzt aus den Uhrzeiten der Nachrichten, Pausen über ca. 30 min abgezogen) und aktualisiert bei Bedarf `projects.next_step` und erledigte `project_goals`.

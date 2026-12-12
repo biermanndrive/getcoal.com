@@ -1,7 +1,8 @@
 // To-do-Modul: eine gemeinsame Liste für Projekt-To-dos, Privates, Besorgungen und Erinnerungen.
 import { icon } from "./icons.js";
 import { db, insert, update, remove, restore } from "./data.js";
-import { $, esc, today, addDays, parseYmd, ymd, niceDate, hm, toast } from "./core.js";
+import { $, esc, today, addDays, parseYmd, ymd, niceDate, hm, toast, WDS } from "./core.js";
+import { termDay, eventsOfTodo, linksOfTodo, eventOfLink, evStart, evEnd, evDay, evColor, timeLabel, isVisible } from "./cal-util.js";
 
 /* ---------- Zustand der Ansicht ---------- */
 const ui = { filter: "alle", sort: "datum" };
@@ -19,13 +20,13 @@ const typeByKind = (k) => db.todoTypes.find((x) => x.kind === k);
 const sortedTypes = () => [...db.todoTypes].sort((a, b) => a.sort - b.sort);
 const open = () => db.todos.filter((t) => !t.done_at);
 
-/** Datum, an dem das To-do „dran“ ist: Tag (bei Tag-To-dos) oder Deadline – das frühere. */
+/** Datum, an dem das To-do „dran“ ist: Tag (bei Tag-To-dos), nächster verknüpfter Termin oder Deadline – das frühere. */
 export function dueOf(t) {
-  const ds = [t.mode === "tag" ? t.day : null, t.deadline_date].filter(Boolean).sort();
+  const ds = [t.mode === "tag" ? t.day : null, termDay(t), t.deadline_date].filter(Boolean).sort();
   return ds[0] || null;
 }
 export const isOverdue = (t) => !t.done_at && !!dueOf(t) && dueOf(t) < today();
-export const isToday = (t) => !t.done_at && ((t.mode === "tag" && t.day === today()) || t.deadline_date === today());
+export const isToday = (t) => !t.done_at && ((t.mode === "tag" && t.day === today()) || termDay(t) === today() || t.deadline_date === today());
 
 function sortList(list) {
   const due = (t) => dueOf(t) || "9999-99-99";
@@ -82,6 +83,12 @@ function meta(t) {
   if (t.mode === "tag" && t.day) {
     const late = !t.done_at && t.day < today();
     out.push(`<span class="m ${late ? "late" : ""}">${icon(kindOf(t) === "erinnerung" ? "bell" : "day")}${niceDate(t.day)}${t.day_time ? " · " + hm(t.day_time) : ""}</span>`);
+  }
+  if (t.mode === "termin") {
+    const evs = eventsOfTodo(t);
+    const next = evs.find((e) => evEnd(e) > new Date()) || evs[evs.length - 1];
+    if (next) out.push(`<span class="m">${icon("calendar")}${esc(next.title || "Termin")} · ${niceDate(evDay(next))}${next.all_day ? "" : " · " + timeLabel(next).split("–")[0]}${evs.length > 1 ? ` (+${evs.length - 1})` : ""}</span>`);
+    else out.push(`<span class="m late">${icon("calendar")}Kein Termin verknüpft</span>`);
   }
   if (t.deadline_date) {
     const late = !t.done_at && t.deadline_date < today();
@@ -214,7 +221,8 @@ function editorHtml(t) {
       <label class="field"><span>Projekt</span><select data-f="project_id"><option value="">Kein Projekt</option>${projs.map((p) => `<option value="${p.id}" ${t.project_id === p.id ? "selected" : ""}>${esc(p.name)}</option>`).join("")}</select></label>
     </div>
     ${k === "projekt" && !t.project_id ? `<p class="warn">Typ „Projekt“ braucht ein Projekt.</p>` : ""}
-    <div class="field"><span>Zuordnung</span>${seg("mode", t.mode, [["tag", "An einem Tag"], ["termin", "An einem Termin", "Kommt mit dem Kalender-Modul"], ["frei", "Frei"]])}</div>
+    <div class="field"><span>Zuordnung</span>${seg("mode", t.mode, [["tag", "An einem Tag"], ["termin", "An einem Termin"], ["frei", "Frei"]])}</div>
+    ${t.mode === "termin" ? termHtml(t) : ""}
     ${t.mode === "tag" ? `<div class="ed-grid"><label class="field"><span>Tag</span><input type="date" data-f="day" value="${t.day || ""}"></label><label class="field"><span>Uhrzeit ${k === "erinnerung" ? "(für die Erinnerung)" : "(optional)"}</span><input type="time" data-f="day_time" value="${hm(t.day_time)}"></label></div>` : ""}
     ${k === "erinnerung" && (t.mode !== "tag" || !t.day || !t.day_time) ? `<p class="warn">Eine Erinnerung braucht einen Tag und eine Uhrzeit.</p>` : ""}
     <div class="ed-grid">
@@ -231,6 +239,29 @@ function editorHtml(t) {
       <button type="button" class="btn" data-act="todo-toggle-ed">${icon(t.done_at ? "circle" : "check")}${t.done_at ? "Wieder öffnen" : "Erledigt"}</button>
       <button type="button" class="btn pri" data-act="todo-close">Fertig</button>
     </div>`;
+}
+
+/** Termin-To-do: verknüpfte Termine und Auswahl weiterer Termine (nächste 60 Tage). */
+function termHtml(t) {
+  const links = linksOfTodo(t);
+  const linked = new Set(links.map((l) => l.event_uid + "|" + l.event_instance));
+  const from = new Date(); from.setHours(0, 0, 0, 0);
+  const to = new Date(+from + 60 * 864e5);
+  const upcoming = db.events.filter((e) => isVisible(e) && evEnd(e) > from && evStart(e) < to && !linked.has(e.uid + "|" + e.instance))
+    .sort((a, b) => evStart(a) - evStart(b)).slice(0, 200);
+  const label = (e) => { const d = evStart(e); return `${WDS[d.getDay()]} ${d.getDate()}.${d.getMonth() + 1}. ${e.all_day ? "ganztägig" : timeLabel(e).split("–")[0]} · ${e.title || "Ohne Titel"}`; };
+  const rows = links.map((l) => {
+    const e = eventOfLink(l);
+    return `<li style="--e:${e ? evColor(e) : "#5E5E5E"}"><i></i>${e
+      ? `<a href="#/kalender/${evDay(e)}" data-act="todo-close"><b>${esc(e.title || "Ohne Titel")}</b><span>${niceDate(evDay(e))}${e.all_day ? "" : " · " + timeLabel(e)}</span></a>`
+      : `<span><b>Termin nicht gefunden</b><span>Vielleicht in Apple gelöscht oder außerhalb des Zeitraums.</span></span>`}
+      <button type="button" class="icon-btn" data-act="todo-unlink" data-id="${l.id}" aria-label="Verknüpfung lösen">${icon("x")}</button></li>`;
+  }).join("");
+  return `<div class="field"><span>Termine</span>
+    ${rows ? `<ul class="td-events">${rows}</ul>` : `<p class="warn">Noch kein Termin verknüpft.</p>`}
+    ${upcoming.length ? `<select data-f="linkevent" aria-label="Termin verknüpfen"><option value="">Termin verknüpfen …</option>${upcoming.map((e) => `<option value="${e.id}">${esc(label(e))}</option>`).join("")}</select>`
+      : `<p class="hint sm">In den nächsten 60 Tagen gibt es keine weiteren Termine.</p>`}
+  </div>`;
 }
 
 function renderEditor() {
@@ -295,6 +326,7 @@ function patchFromField(el) {
   if (f === "deadline_date") return v ? { deadline_date: v } : { deadline_date: null, deadline_time: null };
   if (f === "deadline_time") return { deadline_time: v || null };
   if (f === "recurrence") return { recurrence: v ? { freq: v, interval: 1 } : null };
+  if (f === "linkevent") return null;
   if (f === "note") return { note: v.trim() ? v : null };
   return null;
 }
@@ -307,6 +339,11 @@ function onEditInput(e) {
 }
 async function onEditChange(e) {
   const el = e.target;
+  if (el.dataset.f === "linkevent") {
+    const ev = db.events.find((x) => x.id === el.value);
+    if (ev) await insert("todoEventLinks", { todo_id: editId, event_uid: ev.uid, event_instance: ev.instance });
+    renderEditor(); return;
+  }
   if (!el.dataset.f || ["title", "note"].includes(el.dataset.f)) return;
   const p = patchFromField(el);
   if (p) { await update("todos", editId, p); renderEditor(); }
@@ -320,15 +357,21 @@ async function onEditClick(e) {
     const f = b.dataset.f, v = b.dataset.v;
     const t = db.todos.find((x) => x.id === editId);
     if (f === "priority") await update("todos", editId, { priority: Number(v) });
-    if (f === "mode") await update("todos", editId, v === "tag" ? { mode: "tag", day: t.day || today() } : { mode: v, day: null, day_time: null });
+    if (f === "mode") {
+      await update("todos", editId, v === "tag" ? { mode: "tag", day: t.day || today() } : { mode: v, day: null, day_time: null });
+      if (v !== "termin") for (const l of linksOfTodo(t)) await remove("todoEventLinks", l.id);
+    }
     renderEditor();
   }
+  if (act === "todo-unlink") { await remove("todoEventLinks", b.dataset.id); renderEditor(); }
   if (act === "todo-toggle-ed") { flushText(); await toggleDone(editId); renderEditor(); }
   if (act === "todo-delete") {
     if (!confirmDel) { confirmDel = true; renderEditor(); return; }
+    const links = linksOfTodo({ id: editId });
+    for (const l of links) await remove("todoEventLinks", l.id);
     const row = await remove("todos", editId);
     closeEditor();
-    if (row) toast("Gelöscht", { label: "Rückgängig", run: () => restore("todos", row) });
+    if (row) toast("Gelöscht", { label: "Rückgängig", run: async () => { await restore("todos", row); for (const l of links) await restore("todoEventLinks", l); } });
   }
 }
 function flushText() {

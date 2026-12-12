@@ -78,4 +78,5 @@ export const DEFAULT_SETTINGS = {
   glass: 0, // 0 = dunkel, 100 = am hellsten
   projectCategories: DEFAULT_CATEGORIES,
   projectStatuses: DEFAULT_STATUSES,
+  calTodos: true, // To-dos als eigene Ebene im Kalender
 };

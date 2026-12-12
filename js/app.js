@@ -7,6 +7,7 @@ import { loadAll, onData, subscribe, unsubscribe } from "./data.js";
 import * as todos from "./todos.js";
 import * as projects from "./projects.js";
 import * as notes from "./notes.js";
+import * as calendar from "./calendar.js";
 
 const app = $("#app");
 
@@ -25,6 +26,7 @@ function mergeSettings(raw) {
   const okList = (l) => Array.isArray(l) && l.length && l.every((x) => x && typeof x.key === "string" && typeof x.name === "string");
   if (okList(raw.projectCategories)) s.projectCategories = raw.projectCategories.map((c) => ({ ...c, color: PALETTE.some((p) => p.key === c.color) ? c.color : "weiss" }));
   if (okList(raw.projectStatuses)) s.projectStatuses = raw.projectStatuses;
+  if (typeof raw.calTodos === "boolean") s.calTodos = raw.calTodos;
   return s;
 }
 function loadCachedSettings() {
@@ -134,7 +136,7 @@ function viewHome() {
     </div>
     <nav class="tiles" aria-label="Module">${MODULES.map(tile).join("")}</nav>
     <div class="today">
-      ${panel("kalender", "Termine heute", "Hier stehen deine Termine von heute, sobald der Apple Kalender verbunden ist.", "Die Verbindung kommt mit dem Kalender-Modul.")}
+      ${panel("kalender", "Termine heute", "", "", false, calendar.homePanel())}
       ${panel("todos", "Heute fällig", "", "", false, todos.homePanel())}
       ${panel("habits", "Habits heute", "Hier hakst du deine Habits von heute direkt ab.", "Kommt mit dem Habit Tracker.")}
       ${panel("projekte", "Aktive Projekte", "", "", false, projects.homePanel())}
@@ -175,6 +177,7 @@ function viewSettings() {
         <p class="hint">Der Hub bleibt dunkel. Mit dem Regler wird das Glas heller und milchiger.</p>
         <div class="range">${icon("sun")}<input type="range" min="0" max="100" step="5" value="${s.glass}" data-act="glass" aria-label="Helligkeit des Glases"></div>
       </section>
+      ${calendar.settingsSection()}
       ${todos.settingsSection()}
       ${projects.settingsSection()}
       <section class="glass">
@@ -211,6 +214,7 @@ function mainHtml() {
   const m = moduleByKey(state.route);
   if (state.route === "home") return viewHome();
   if (state.route === "einstellungen") return viewSettings();
+  if (state.route === "kalender") return calendar.view(state.sub);
   if (state.route === "todos") return todos.view();
   if (state.route === "projekte") return projects.view(state.sub);
   if (state.route === "notizen") return notes.view(state.sub);
@@ -225,7 +229,7 @@ function render() {
     <div class="shell">${rail()}<div>${topbar()}<main class="main" id="main">${mainHtml()}</main></div></div>`;
   afterRender();
 }
-function afterRender() { if (state.route === "projekte") projects.mount(state.sub); }
+function afterRender() { if (state.route === "projekte") projects.mount(state.sub); if (state.route === "kalender") calendar.mount(); }
 /** Nur den Inhalt neu zeichnen und dabei Fokus, Eingabe und offene Bereiche behalten. */
 function renderMain(focusSel = null) {
   const main = $("#main");
@@ -275,6 +279,7 @@ app.addEventListener("click", async (e) => {
   if (!b) return;
   const act = b.dataset.act;
   if (act.startsWith("pset-")) { if (projects.onSettings(b, "click", saveSettings) === "render") renderMain(); return; }
+  if (act.startsWith("cal-")) { if ((await calendar.onClick(b, saveSettings)) === "render") renderMain(); return; }
   if (["note-new", "note-filter", "note-delete"].includes(act)) { if ((await notes.onClick(b, state.sub)) === "render") renderMain(); return; }
   if (/^(proj|goal|link|edge|log|note)-/.test(act)) { if ((await projects.onClick(b, state.sub)) === "render") renderMain(); return; }
   if (act.startsWith("todo-type")) { await todos.onSettingsClick(b); return; }
@@ -343,10 +348,12 @@ addEventListener("hashchange", route);
   onData(() => {
     if (!(state.session || PREVIEW)) return;
     if (state.route === "notizen" && notes.isEditing()) { notes.refreshList(state.sub); return; }
-    renderMain(); todos.refreshEditor();
+    renderMain(); todos.refreshEditor(); calendar.refreshEditor();
   });
   if (state.session || PREVIEW) { await loadAll(); subscribe(); }
   // Beim Zurückkehren zur App frisch laden (z. B. Änderungen vom iPhone)
-  document.addEventListener("visibilitychange", () => { if (!document.hidden && (state.session || PREVIEW) && !todos.editorOpen()) loadAll(); });
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && (state.session || PREVIEW) && !todos.editorOpen() && !calendar.editorOpen()) loadAll(); });
+  // Uhrzeit-Linie und „Termine heute“ jede Minute nachziehen
+  setInterval(() => { if (!document.hidden && ["kalender", "home"].includes(state.route) && !todos.editorOpen() && !calendar.editorOpen() && !document.activeElement?.matches?.("input, textarea, select")) renderMain(); }, 60000);
   if ("serviceWorker" in navigator && !LOCAL) navigator.serviceWorker.register("./sw.js").catch(() => {});
 })();

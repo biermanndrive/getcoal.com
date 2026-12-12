@@ -2,13 +2,19 @@
 // In der lokalen Vorschau (?preview auf localhost) liegen die Daten nur im Browser.
 import { sb, PREVIEW, state, toast, today, addDays } from "./core.js";
 
-export const db = { projects: [], todoTypes: [], todos: [], projectGoals: [], projectEdges: [], projectLogs: [], notes: [], loaded: false };
+export const db = { projects: [], todoTypes: [], todos: [], projectGoals: [], projectEdges: [], projectLogs: [], notes: [],
+  calendars: [], events: [], todoEventLinks: [], syncState: null, loaded: false };
 const listeners = new Set();
 export const onData = (fn) => listeners.add(fn);
 const emit = () => listeners.forEach((fn) => fn());
+// Viele Live-Meldungen kurz hintereinander (z. B. nach einem Abgleich) nur einmal zeichnen
+let emitT = null;
+const emitSoon = () => { clearTimeout(emitT); emitT = setTimeout(emit, 120); };
 
-const TABLES = { projects: "projects", todoTypes: "todo_types", todos: "todos", projectGoals: "project_goals", projectEdges: "project_edges", projectLogs: "project_logs", notes: "notes" };
-const LIVE = ["projects", "todos", "projectGoals", "projectEdges", "projectLogs", "notes"];
+const TABLES = { projects: "projects", todoTypes: "todo_types", todos: "todos", projectGoals: "project_goals", projectEdges: "project_edges", projectLogs: "project_logs", notes: "notes",
+  calendars: "calendars", events: "events", todoEventLinks: "todo_event_links" };
+const LIVE = ["projects", "todos", "projectGoals", "projectEdges", "projectLogs", "notes", "calendars", "events", "todoEventLinks"];
+export const EVENT_WINDOW = { from: -60, to: 400 }; // Tage um heute, wie der Abgleich
 const uuid = () => crypto.randomUUID();
 const nowIso = () => new Date().toISOString();
 
@@ -42,21 +48,53 @@ function previewSeed() {
   const l = (pid, day, text, minutes, source) => ({ id: uuid(), project_id: id(pid), day, text, minutes, source, created_at: nowIso() });
   const projectLogs = [l("coal Hub", addDays(T, -1), "Gesamtstruktur und Spezifikation geplant", 90, "claude"), l("coal Hub", T, "Grundgerüst, To-do-Modul und Marke umgesetzt", 120, "claude"), l("Gym-App", addDays(T, -2), "Design-Vorschau erstellt", 60, "claude")];
   const notes = [{ id: uuid(), project_id: id("coal Hub"), title: null, body: "Logo und Farben kommen aus dem Design System „coal“.", created_at: nowIso(), updated_at: nowIso() }];
-  return { projects, todoTypes: types, todos, projectGoals, projectEdges, projectLogs, notes };
+  const cal = (name, color, sort, is_system = false) => ({ id: uuid(), name, color, sort, visible: true, is_system, href: null });
+  const calendars = [cal("Privat", "#4CB3F4", 1), cal("Arbeit", "#F2F1EC", 2), cal("Uni", "#9F6CF2", 3), cal("BVB", "#F4C53A", 4), cal("System", "#FF6A1F", 5, true)];
+  const at = (d, h, m = 0) => { const x = new Date(d + "T00:00:00"); x.setHours(h, m, 0, 0); return x.toISOString(); };
+  const ev = (c, title, day, h1, m1, h2, m2, o = {}) => ({ id: uuid(), calendar_id: calendars[c].id, uid: uuid(), instance: "", title, location: null, notes: null,
+    all_day: false, start_at: at(day, h1, m1), end_at: at(day, h2, m2), start_date: null, end_date: null, recurring: false, dirty: false, deleted: false, created_at: nowIso(), updated_at: nowIso(), ...o });
+  const events = [
+    ev(1, "Arbeit", T, 7, 30, 16, 0, { recurring: true }),
+    ev(4, "Gym-App: Übungsliste", T, 17, 0, 18, 0),
+    ev(3, "BVB – Heimspiel", addDays(T, 2), 18, 30, 20, 30, { location: "Signal Iduna Park" }),
+    ev(2, "Vorlesung Marketing", addDays(T, 1), 9, 0, 12, 15, { location: "FOM" }),
+    ev(2, "Vorlesung Statistik", addDays(T, 1), 13, 0, 16, 15, { location: "FOM" }),
+    ev(0, "Zahnarzt", addDays(T, 3), 10, 0, 10, 45),
+    ev(0, "Urlaub", addDays(T, 9), 0, 0, 0, 0, { all_day: true, start_at: null, end_at: null, start_date: addDays(T, 9), end_date: addDays(T, 12) }),
+    ev(1, "Arbeit", addDays(T, 1), 7, 30, 16, 0, { recurring: true }),
+  ];
+  return { projects, todoTypes: types, todos, projectGoals, projectEdges, projectLogs, notes, calendars, events, todoEventLinks: [] };
 }
 function previewLoad() {
-  try { const d = JSON.parse(localStorage.getItem(PREVIEW_KEY) || "null"); if (d && d.projectEdges) return d; } catch {}
+  try { const d = JSON.parse(localStorage.getItem(PREVIEW_KEY) || "null"); if (d && d.projectEdges && d.calendars) return d; } catch {}
   const d = previewSeed(); previewSave(d); return d;
 }
 function previewSave(d = db) {
   try { localStorage.setItem(PREVIEW_KEY, JSON.stringify(Object.fromEntries(Object.keys(TABLES).map((k) => [k, d[k]])))); } catch {}
 }
 
+/* ---------- Abgleich mit Apple anstoßen ---------- */
+let syncTimer = null, syncing = false;
+export const isSyncing = () => syncing;
+export function syncCalendar(delay = 1500) {
+  if (PREVIEW || !sb || !state.session) return;
+  clearTimeout(syncTimer);
+  syncTimer = setTimeout(async () => {
+    syncing = true; emit();
+    const { data, error } = await sb.functions.invoke("calendar-sync", { body: {} });
+    syncing = false;
+    if (error) toast("Abgleich mit Apple fehlgeschlagen – Verbindung prüfen.");
+    else if (data && !data.ok && data.error !== "not_configured") toast("Apple Kalender: " + data.error);
+    emit();
+  }, delay);
+}
+
 /* ---------- Laden ---------- */
 export async function loadAll() {
   if (PREVIEW) { Object.assign(db, previewLoad(), { loaded: true }); emit(); return; }
   if (!sb || !state.session) return;
-  const [p, t, d, g, e, l, n] = await Promise.all([
+  const evFrom = addDays(today(), EVENT_WINDOW.from);
+  const [p, t, d, g, e, l, n, c, k, ss, ev] = await Promise.all([
     sb.from("projects").select("*").order("sort"),
     sb.from("todo_types").select("*").order("sort"),
     sb.from("todos").select("*").or(`done_at.is.null,done_at.gte.${addDays(today(), -30)}`).order("created_at"),
@@ -64,11 +102,30 @@ export async function loadAll() {
     sb.from("project_edges").select("*"),
     sb.from("project_logs").select("*").gte("day", addDays(today(), -400)).order("day"),
     sb.from("notes").select("*").order("created_at"),
+    sb.from("calendars").select("*").order("sort"),
+    sb.from("todo_event_links").select("*"),
+    sb.from("calendar_sync_state").select("*").maybeSingle(),
+    loadEvents(evFrom),
   ]);
-  if ([p, t, d, g, e, l, n].some((r) => r.error)) { toast("Daten konnten nicht geladen werden. Verbindung prüfen."); return; }
-  Object.assign(db, { projects: p.data, todoTypes: t.data, todos: d.data, projectGoals: g.data, projectEdges: e.data, projectLogs: l.data, notes: n.data, loaded: true });
+  if ([p, t, d, g, e, l, n, c, k, ss, ev].some((r) => r.error)) { toast("Daten konnten nicht geladen werden. Verbindung prüfen."); return; }
+  Object.assign(db, { projects: p.data, todoTypes: t.data, todos: d.data, projectGoals: g.data, projectEdges: e.data, projectLogs: l.data, notes: n.data,
+    calendars: c.data, todoEventLinks: k.data, syncState: ss.data, events: ev.data, loaded: true });
   if (!db.todoTypes.length) await seedTypes();
   emit();
+}
+
+/** Termine im Zeitraum laden – seitenweise, weil Supabase höchstens 1000 Zeilen je Abfrage liefert. */
+async function loadEvents(from) {
+  const all = [];
+  for (let i = 0; i < 20; i++) {
+    const { data, error } = await sb.from("events").select("*")
+      .or(`end_at.gte.${from},end_date.gte.${from}`).eq("deleted", false)
+      .order("id").range(i * 1000, i * 1000 + 999);
+    if (error) return { error };
+    all.push(...data);
+    if (data.length < 1000) break;
+  }
+  return { data: all, error: null };
 }
 
 async function seedTypes() {
@@ -91,9 +148,10 @@ export function subscribe() {
         const i = db[key].findIndex((x) => x.id === msg.new.id);
         if (i >= 0) db[key][i] = msg.new; else db[key].push(msg.new);
       }
-      emit();
+      emitSoon();
     });
   }
+  channel.on("postgres_changes", { event: "*", schema: "public", table: "calendar_sync_state" }, (msg) => { db.syncState = msg.new || null; emit(); });
   channel.subscribe();
 }
 export function unsubscribe() { if (channel) { sb.removeChannel(channel); channel = null; } }
