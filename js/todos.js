@@ -179,7 +179,7 @@ export function view() {
   } else if (ty) {
     add = addForm("type:" + ty.id, ty.kind === "besorgung" ? "Was muss besorgt werden?" : ty.kind === "erinnerung" ? "Woran soll ich dich erinnern?" : `Neues To-do: ${ty.name}`);
     const l = o.filter((t) => t.type_id === ty.id);
-    if (ty.kind === "erinnerung") body = `<p class="thint">${icon("bell")}Benachrichtigungen aufs iPhone und an den PC kommen in einem der nächsten Schritte. Bis dahin stehen Erinnerungen hier und in „Heute“.</p>`;
+    if (ty.kind === "erinnerung") body = `<p class="thint">${icon("bell")}Erinnerungen melden sich zur Uhrzeit als Benachrichtigung – auf jedem Gerät, auf dem du sie unter <a href="#/einstellungen">Einstellungen → Benachrichtigungen</a> eingeschaltet hast.</p>`;
     body += l.length ? `<ul class="tlist ${ty.kind === "besorgung" ? "shop" : ""}">${sortList(l).map((t) => row(t, ty.kind === "besorgung")).join("")}</ul>` : emptyState(ty.kind === "besorgung" ? "Nichts zu besorgen." : "Hier ist nichts offen.");
     body += doneSection(doneAll.filter((t) => t.type_id === ty.id));
   }

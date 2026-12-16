@@ -9,6 +9,7 @@ import * as projects from "./projects.js";
 import * as notes from "./notes.js";
 import * as calendar from "./calendar.js";
 import * as habits from "./habits.js";
+import * as push from "./push.js";
 
 const app = $("#app");
 
@@ -179,6 +180,7 @@ function viewSettings() {
         <div class="range">${icon("sun")}<input type="range" min="0" max="100" step="5" value="${s.glass}" data-act="glass" aria-label="Helligkeit des Glases"></div>
       </section>
       ${calendar.settingsSection()}
+      ${push.settingsSection()}
       ${todos.settingsSection()}
       ${projects.settingsSection()}
       <section class="glass">
@@ -231,7 +233,7 @@ function render() {
     <div class="shell">${rail()}<div>${topbar()}<main class="main" id="main">${mainHtml()}</main></div></div>`;
   afterRender();
 }
-function afterRender() { if (state.route === "projekte") projects.mount(state.sub); if (state.route === "kalender") calendar.mount(); if (state.route === "habits") habits.mount(() => renderMain()); }
+function afterRender() { if (state.route === "projekte") projects.mount(state.sub); if (state.route === "kalender") calendar.mount(); if (state.route === "habits") habits.mount(() => renderMain()); if (state.route === "einstellungen") push.mount(() => renderMain()); }
 /** Nur den Inhalt neu zeichnen und dabei Fokus, Eingabe und offene Bereiche behalten. */
 function renderMain(focusSel = null) {
   const main = $("#main");
@@ -281,6 +283,7 @@ app.addEventListener("click", async (e) => {
   if (!b) return;
   const act = b.dataset.act;
   if (act.startsWith("pset-")) { if (projects.onSettings(b, "click", saveSettings) === "render") renderMain(); return; }
+  if (act.startsWith("push-")) { await push.onClick(b, () => renderMain()); return; }
   if (act.startsWith("hb-")) { if ((await habits.onClick(b)) === "render") renderMain(); return; }
   if (act.startsWith("cal-")) { if ((await calendar.onClick(b, saveSettings)) === "render") renderMain(); return; }
   if (["note-new", "note-filter", "note-delete"].includes(act)) { if ((await notes.onClick(b, state.sub)) === "render") renderMain(); return; }
