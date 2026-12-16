@@ -353,6 +353,7 @@ function detailView(id) {
         <input name="url" type="url" placeholder="https://…" required aria-label="Adresse">
         <button type="submit" class="btn sm">Hinzufügen</button>
       </form>
+      ${(p.links || []).some((l) => /github\.com\/[^/]+\/[^/#?]+/i.test(l.url || "")) ? `<p class="hint sm">${icon("info")}Commits landen automatisch im Logbuch, wenn das Repository die Datei <code>.github/workflows/hub-logbuch.yml</code> enthält (Vorlage im Repository getcoal.com).</p>` : ""}
       <h2 class="label">Verknüpfte Projekte</h2>
       <div class="pchips">${nb.map((n) => `<span class="pchip"><i style="background:${catColor(n)}"></i><a href="#/projekte/${n.id}">${esc(n.name)}</a><button type="button" data-act="edge-del" data-id="${n.id}" aria-label="Verknüpfung zu ${esc(n.name)} entfernen">${icon("x")}</button></span>`).join("")}
         ${others.length ? `<label class="pill-select add">${icon("plus")}<select data-act="edge-add" aria-label="Projekt verknüpfen"><option value="">Verknüpfen …</option>${others.map((o) => `<option value="${o.id}">${esc(o.name)}</option>`).join("")}</select></label>` : ""}

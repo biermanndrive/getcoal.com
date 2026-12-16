@@ -1,0 +1,22 @@
+# Meldet jeden Push an den coal Hub. Der Hub holt die Commits selbst bei GitHub
+# und trägt sie ins Logbuch des Projekts ein, das dieses Repository verlinkt hat.
+name: Hub-Logbuch
+on:
+  push:
+    branches: [main]
+permissions: {}
+jobs:
+  melden:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Push an den coal Hub melden
+        env:
+          REPO: ${{ github.repository }}
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.sha }}
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          curl -sS --max-time 60 -X POST "https://cibarhkraojppeswxyam.supabase.co/functions/v1/github-log" \
+            -H "Content-Type: application/json" \
+            -d "{\"repo\":\"$REPO\",\"before\":\"$BEFORE\",\"after\":\"$AFTER\",\"branch\":\"$BRANCH\"}" || true

@@ -21,6 +21,7 @@ Zentrale Web-App (PWA) des Productivity Systems: Kalender, To-dos, Habit Tracker
 - `js/calendar.js` – Kalender-Modul (Tag/Woche bzw. 3 Tage am iPhone, Monat, Liste; Termin-Editor; To-do-Ebene; Kalender ein-/ausblenden; „Termine heute“)
 - `js/cal-util.js` – gemeinsame Kalender-Hilfen (Termine eines Tages, Zeiten, Verknüpfung To-do ↔ Termin)
 - `supabase/functions/calendar-sync/index.ts` – Edge Function: Zwei-Wege-Abgleich mit iCloud (CalDAV). Aufruf aus der App oder per Cron alle 10 Minuten. Bereitstellen über das Supabase-MCP (`deploy_edge_function`, verify_jwt = false, eigene Prüfung).
+- `supabase/functions/github-log/index.ts` – Edge Function: Logbuch aus GitHub. Die Action `.github/workflows/hub-logbuch.yml` meldet jeden Push auf main; die Funktion holt die Commits selbst bei GitHub (öffentliche API, optional Secret `GITHUB_TOKEN`) und schreibt pro Projekt und Tag einen Eintrag (source = 'github'). Angenommen werden nur Repositories, die ein Projekt als GitHub-Link hat. Für weitere Repositories dieselbe Workflow-Datei hineinlegen.
 - `js/habits.js` – Habit Tracker (Monatsseite mit Tageszeilen, Stern per langem Drücken, To-do-Kennzahl, Habit-Matrix bis 12, Schlafscore-Graph; Heute zum Eintragen; Statistik mit „etabliert“ und besten Tagen; Leiste unten Home/Heute/Statistik)
 - `js/notes.js` – Notizen-Modul (wie Apple Notizen: Liste mit Suche und Filtern, Notiz rechts, erste Zeile = Titel, leere Notizen werden verworfen)
 - `js/logo.js`, `brand/coal-mark.svg` – Zeichen und Wortmarke

@@ -438,24 +438,41 @@ export const isEditing = () => { const a = document.activeElement; return !!a?.d
 
 /** Nach dem Zeichnen: Stern per langem Drücken oder Rechtsklick; Sheet mit Escape schließen. */
 export function mount(rerender) {
-  const tbody = $(".hb-table tbody");
-  if (tbody) {
+  // Stern: Tageszeile oder Tag im Mini-Kalender gedrückt halten (iPhone) oder Rechtsklick (PC)
+  for (const host of [$(".hb-table tbody"), $(".hb-mini")]) {
+    if (!host) continue;
+    const dayOf = (e) => (host.classList.contains("hb-mini") ? e.target.closest("button[data-d]") : e.target.closest(".hb-row"))?.dataset.d;
     let t = null, fired = false, sx = 0, sy = 0;
-    tbody.addEventListener("pointerdown", (e) => {
-      const row = e.target.closest(".hb-row");
-      if (!row || e.target.closest("input") || e.button !== 0) return;
+    host.addEventListener("pointerdown", (e) => {
+      const d = dayOf(e);
+      if (!d || e.target.closest("input") || e.button !== 0) return;
       fired = false; sx = e.clientX; sy = e.clientY;
-      t = setTimeout(() => { fired = true; navigator.vibrate?.(12); toggleStar(row.dataset.d); }, 520);
+      t = setTimeout(() => { fired = true; navigator.vibrate?.(12); toggleStar(d); }, 520);
     });
     const cancel = () => clearTimeout(t);
-    tbody.addEventListener("pointermove", (e) => { if (Math.hypot(e.clientX - sx, e.clientY - sy) > 8) cancel(); });
-    tbody.addEventListener("pointerup", cancel); tbody.addEventListener("pointercancel", cancel); tbody.addEventListener("pointerleave", cancel);
-    tbody.addEventListener("click", (e) => { if (fired) { e.stopPropagation(); e.preventDefault(); fired = false; } }, true);
-    tbody.addEventListener("contextmenu", (e) => {
-      const row = e.target.closest(".hb-row");
-      if (!row || e.target.closest("input")) return;
-      e.preventDefault(); toggleStar(row.dataset.d);
+    host.addEventListener("pointermove", (e) => { if (Math.hypot(e.clientX - sx, e.clientY - sy) > 8) cancel(); });
+    host.addEventListener("pointerup", cancel); host.addEventListener("pointercancel", cancel); host.addEventListener("pointerleave", cancel);
+    host.addEventListener("click", (e) => { if (fired) { e.stopPropagation(); e.preventDefault(); fired = false; } }, true);
+    host.addEventListener("contextmenu", (e) => {
+      const d = dayOf(e);
+      if (!d || e.target.closest("input")) return;
+      e.preventDefault(); toggleStar(d);
     });
+  }
+  // Heute: nach links/rechts wischen wechselt den Tag
+  const dayEl = $(".hb-heute");
+  if (dayEl) {
+    let x0 = null, y0 = 0;
+    dayEl.addEventListener("touchstart", (e) => { if (e.target.closest("input, textarea")) { x0 = null; return; } x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; }, { passive: true });
+    dayEl.addEventListener("touchend", (e) => {
+      if (x0 == null) return;
+      const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0;
+      x0 = null;
+      if (Math.abs(dx) < 70 || Math.abs(dy) > Math.abs(dx) * .6) return;
+      const n = addDays(ui.day, dx > 0 ? -1 : 1);
+      if (n > today()) return;
+      ui.day = n; ui.month = monthOf(n); rerender();
+    }, { passive: true });
   }
   const sheet = $("#hb-manage");
   if (sheet) {
