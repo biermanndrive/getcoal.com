@@ -3,7 +3,8 @@
 import { sb, PREVIEW, state, toast, today, addDays } from "./core.js";
 
 export const db = { projects: [], todoTypes: [], todos: [], projectGoals: [], projectEdges: [], projectLogs: [], notes: [],
-  calendars: [], events: [], todoEventLinks: [], syncState: null, loaded: false };
+  calendars: [], events: [], todoEventLinks: [], syncState: null,
+  habits: [], habitMonths: [], habitDays: [], habitChecks: [], loaded: false };
 const listeners = new Set();
 export const onData = (fn) => listeners.add(fn);
 const emit = () => listeners.forEach((fn) => fn());
@@ -12,8 +13,10 @@ let emitT = null;
 const emitSoon = () => { clearTimeout(emitT); emitT = setTimeout(emit, 120); };
 
 const TABLES = { projects: "projects", todoTypes: "todo_types", todos: "todos", projectGoals: "project_goals", projectEdges: "project_edges", projectLogs: "project_logs", notes: "notes",
-  calendars: "calendars", events: "events", todoEventLinks: "todo_event_links" };
-const LIVE = ["projects", "todos", "projectGoals", "projectEdges", "projectLogs", "notes", "calendars", "events", "todoEventLinks"];
+  calendars: "calendars", events: "events", todoEventLinks: "todo_event_links",
+  habits: "habits", habitMonths: "habit_months", habitDays: "habit_days", habitChecks: "habit_checks" };
+const LIVE = ["projects", "todos", "projectGoals", "projectEdges", "projectLogs", "notes", "calendars", "events", "todoEventLinks",
+  "habits", "habitMonths", "habitDays", "habitChecks"];
 export const EVENT_WINDOW = { from: -60, to: 400 }; // Tage um heute, wie der Abgleich
 const uuid = () => crypto.randomUUID();
 const nowIso = () => new Date().toISOString();
@@ -63,10 +66,28 @@ function previewSeed() {
     ev(0, "Urlaub", addDays(T, 9), 0, 0, 0, 0, { all_day: true, start_at: null, end_at: null, start_date: addDays(T, 9), end_date: addDays(T, 12) }),
     ev(1, "Arbeit", addDays(T, 1), 7, 30, 16, 0, { recurring: true }),
   ];
-  return { projects, todoTypes: types, todos, projectGoals, projectEdges, projectLogs, notes, calendars, events, todoEventLinks: [] };
+  // Habit Tracker: Beispiel-Habits mit Haken für diesen und die letzten drei Monate
+  const m0 = T.slice(0, 8) + "01";
+  const monthAdd = (m, n) => { const [y, mo] = m.split("-").map(Number); const x = new Date(y, mo - 1 + n, 1); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-01`; };
+  const startM = monthAdd(m0, -3);
+  const hb = (name, sort, quota, start = startM, end = null) => ({ id: uuid(), name, sort, start_month: start, end_month: end, created_at: nowIso(), updated_at: nowIso(), quota });
+  const habitsRaw = [hb("Morgenroutine", 1, .95), hb("Gym", 2, .5), hb("Lesen", 3, .6), hb("Kein Handy im Bett", 4, .4), hb("10k Schritte", 5, .55), hb("Wasser 3 l", 6, .7),
+    hb("Kalt duschen", 7, .3, startM, monthAdd(m0, -2)), hb("Journal", 8, .65, monthAdd(m0, -1)), hb("Lernen 30 min", 9, .5, monthAdd(m0, -2))];
+  let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const habitChecks = [], habitDays = [];
+  const lines = ["Training mit neuer Bestzeit", "Langer Tag in der Uni", "BVB gewonnen, Stimmung top", "Ruhiger Tag, viel geschafft", "Mit Freunden essen gewesen", "", "", ""];
+  for (let d = startM; d <= T; d = addDays(d, 1)) {
+    const m = d.slice(0, 8) + "01";
+    for (const h of habitsRaw) if (h.start_month <= m && (!h.end_month || h.end_month >= m) && rnd() < h.quota) habitChecks.push({ id: uuid(), habit_id: h.id, day: d, created_at: nowIso(), updated_at: nowIso() });
+    habitDays.push({ id: uuid(), day: d, highlight: lines[Math.floor(rnd() * lines.length)] || null, sleep_score: d === T ? null : Math.round(62 + rnd() * 32), star: rnd() < .08, created_at: nowIso(), updated_at: nowIso() });
+  }
+  const habits = habitsRaw.map(({ quota, ...h }) => h);
+  const habitMonths = [{ id: uuid(), month: m0, highlight: "Gym-App fertig gebaut", goals: [{ text: "12× Gym", done: null }, { text: "Hub Version 1 fertig", done: null }, { text: "Jeden Tag lesen", done: null }], created_at: nowIso(), updated_at: nowIso() },
+    { id: uuid(), month: monthAdd(m0, -1), highlight: "Auswärtsspiel in Baku", goals: [{ text: "Morgenroutine jeden Tag", done: true }, { text: "Hausarbeit abgeben", done: true }, { text: "8 Stunden Schlaf", done: false }], created_at: nowIso(), updated_at: nowIso() }];
+  return { projects, todoTypes: types, todos, projectGoals, projectEdges, projectLogs, notes, calendars, events, todoEventLinks: [], habits, habitMonths, habitDays, habitChecks };
 }
 function previewLoad() {
-  try { const d = JSON.parse(localStorage.getItem(PREVIEW_KEY) || "null"); if (d && d.projectEdges && d.calendars) return d; } catch {}
+  try { const d = JSON.parse(localStorage.getItem(PREVIEW_KEY) || "null"); if (d && d.projectEdges && d.calendars && d.habits) return d; } catch {}
   const d = previewSeed(); previewSave(d); return d;
 }
 function previewSave(d = db) {
@@ -94,7 +115,7 @@ export async function loadAll() {
   if (PREVIEW) { Object.assign(db, previewLoad(), { loaded: true }); emit(); return; }
   if (!sb || !state.session) return;
   const evFrom = addDays(today(), EVENT_WINDOW.from);
-  const [p, t, d, g, e, l, n, c, k, ss, ev] = await Promise.all([
+  const [p, t, d, g, e, l, n, c, k, ss, ev, hb, hm2, hd, hc] = await Promise.all([
     sb.from("projects").select("*").order("sort"),
     sb.from("todo_types").select("*").order("sort"),
     sb.from("todos").select("*").or(`done_at.is.null,done_at.gte.${addDays(today(), -30)}`).order("created_at"),
@@ -106,10 +127,16 @@ export async function loadAll() {
     sb.from("todo_event_links").select("*"),
     sb.from("calendar_sync_state").select("*").maybeSingle(),
     loadEvents(evFrom),
+    sb.from("habits").select("*").order("sort"),
+    sb.from("habit_months").select("*").order("month"),
+    loadPaged("habit_days", "day"),
+    loadPaged("habit_checks", "day"),
   ]);
-  if ([p, t, d, g, e, l, n, c, k, ss, ev].some((r) => r.error)) { toast("Daten konnten nicht geladen werden. Verbindung prüfen."); return; }
+  if ([p, t, d, g, e, l, n, c, k, ss, ev, hb, hm2, hd, hc].some((r) => r.error)) { toast("Daten konnten nicht geladen werden. Verbindung prüfen."); return; }
   Object.assign(db, { projects: p.data, todoTypes: t.data, todos: d.data, projectGoals: g.data, projectEdges: e.data, projectLogs: l.data, notes: n.data,
-    calendars: c.data, todoEventLinks: k.data, syncState: ss.data, events: ev.data, loaded: true });
+    calendars: c.data, todoEventLinks: k.data, syncState: ss.data, events: ev.data,
+    habits: hb.data, habitMonths: hm2.data, habitDays: hd.data, habitChecks: hc.data, loaded: true });
+  loadedTodoMonths.clear();
   if (!db.todoTypes.length) await seedTypes();
   emit();
 }
@@ -126,6 +153,33 @@ async function loadEvents(from) {
     if (data.length < 1000) break;
   }
   return { data: all, error: null };
+}
+
+/** Ganze Tabelle seitenweise laden (Habit-Tage und -Haken wachsen über die Jahre). */
+async function loadPaged(table, order) {
+  const all = [];
+  for (let i = 0; i < 50; i++) {
+    const { data, error } = await sb.from(table).select("*").order(order).order("id").range(i * 1000, i * 1000 + 999);
+    if (error) return { error };
+    all.push(...data);
+    if (data.length < 1000) break;
+  }
+  return { data: all, error: null };
+}
+
+/** Für die To-do-Kennzahl älterer Monate: erledigte To-dos dieses Monats nachladen (sonst nur die letzten 30 Tage im Speicher). */
+const loadedTodoMonths = new Set();
+export async function ensureTodosForMonth(month) {
+  if (PREVIEW || !sb || !state.session || loadedTodoMonths.has(month)) return;
+  loadedTodoMonths.add(month);
+  const [y, mo] = month.split("-").map(Number); const x = new Date(y, mo, 1);
+  const end = `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-01`;
+  const { data, error } = await sb.from("todos").select("*").not("done_at", "is", null)
+    .or(`and(day.gte.${month},day.lt.${end}),and(deadline_date.gte.${month},deadline_date.lt.${end})`);
+  if (error) { loadedTodoMonths.delete(month); return; }
+  let added = 0;
+  for (const t of data) if (!db.todos.some((x) => x.id === t.id)) { db.todos.push(t); added++; }
+  if (added) emit();
 }
 
 async function seedTypes() {

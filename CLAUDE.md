@@ -21,6 +21,7 @@ Zentrale Web-App (PWA) des Productivity Systems: Kalender, To-dos, Habit Tracker
 - `js/calendar.js` – Kalender-Modul (Tag/Woche bzw. 3 Tage am iPhone, Monat, Liste; Termin-Editor; To-do-Ebene; Kalender ein-/ausblenden; „Termine heute“)
 - `js/cal-util.js` – gemeinsame Kalender-Hilfen (Termine eines Tages, Zeiten, Verknüpfung To-do ↔ Termin)
 - `supabase/functions/calendar-sync/index.ts` – Edge Function: Zwei-Wege-Abgleich mit iCloud (CalDAV). Aufruf aus der App oder per Cron alle 10 Minuten. Bereitstellen über das Supabase-MCP (`deploy_edge_function`, verify_jwt = false, eigene Prüfung).
+- `js/habits.js` – Habit Tracker (Monatsseite mit Tageszeilen, Stern per langem Drücken, To-do-Kennzahl, Habit-Matrix bis 12, Schlafscore-Graph; Heute zum Eintragen; Statistik mit „etabliert“ und besten Tagen; Leiste unten Home/Heute/Statistik)
 - `js/notes.js` – Notizen-Modul (wie Apple Notizen: Liste mit Suche und Filtern, Notiz rechts, erste Zeile = Titel, leere Notizen werden verworfen)
 - `js/logo.js`, `brand/coal-mark.svg` – Zeichen und Wortmarke
 - `js/modules.js` – Module, Farbpalette, Standard-Einstellungen
@@ -40,6 +41,10 @@ Zentrale Web-App (PWA) des Productivity Systems: Kalender, To-dos, Habit Tracker
 - `calendar_sync_state` – last_run, last_ok, last_error ('not_configured' = Apple-Zugang fehlt), pushed, pulled (nur lesbar)
 - `private.calendar_owner` – das eine mit Apple verbundene Konto und der Cron-Schlüssel; nur über `public.calendar_owner()` (service_role). Cron-Job `calendar-sync` (pg_cron, */10) ruft `private.run_calendar_sync()` → pg_net → Edge Function.
 - Secrets der Edge Function: `APPLE_ID`, `APPLE_APP_PASSWORD` (app-spezifisches Passwort). Trägt nur der Nutzer selbst im Supabase-Dashboard ein.
+- `habits` – name, start_month, end_month (null = läuft; Entfernen setzt das Ende auf den Vormonat), sort
+- `habit_months` – month (1. des Monats), highlight, goals jsonb [{text, done: true|false|null}] (3 Monatsziele)
+- `habit_days` – day, highlight, sleep_score 0–100, star (höchstens 5 pro Monat, in der App geprüft)
+- `habit_checks` – habit_id, day (Zeile = abgehakt)
 - `todos` – title, type_id (null = Inbox), project_id, mode (tag | termin | frei), day, day_time, deadline_date, deadline_time, priority 0–3, recurrence {freq}, note, done_at; im Realtime-Publikat
 
 ## Termine durch Claude

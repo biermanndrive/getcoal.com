@@ -2,8 +2,8 @@
 // Seiten und App-Dateien: erst Netz, bei fehlender Verbindung aus dem Speicher.
 // Schriften, Symbole und Bibliotheken: aus dem Speicher (ändern sich selten).
 // Anfragen an Supabase werden nie zwischengespeichert.
-const CACHE = "coal-hub-v0.5.0";
-const SHELL = ["./", "index.html", "css/app.css", "js/app.js", "js/core.js", "js/data.js", "js/todos.js", "js/projects.js", "js/notes.js", "js/calendar.js", "js/cal-util.js", "js/config.js", "js/modules.js", "js/icons.js", "js/logo.js",
+const CACHE = "coal-hub-v0.6.0";
+const SHELL = ["./", "index.html", "css/app.css", "js/app.js", "js/core.js", "js/data.js", "js/todos.js", "js/projects.js", "js/notes.js", "js/calendar.js", "js/habits.js", "js/cal-util.js", "js/config.js", "js/modules.js", "js/icons.js", "js/logo.js",
   "vendor/supabase.js", "vendor/fonts/outfit-latin-wght-normal.woff2", "vendor/fonts/outfit-latin-ext-wght-normal.woff2", "vendor/fonts/geist-mono-latin-wght-normal.woff2", "vendor/fonts/geist-mono-latin-ext-wght-normal.woff2", "brand/coal-mark.svg",
   "manifest.webmanifest", "icons/icon-192.png", "icons/apple-touch-icon.png"];
 

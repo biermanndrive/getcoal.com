@@ -8,6 +8,7 @@ import * as todos from "./todos.js";
 import * as projects from "./projects.js";
 import * as notes from "./notes.js";
 import * as calendar from "./calendar.js";
+import * as habits from "./habits.js";
 
 const app = $("#app");
 
@@ -138,7 +139,7 @@ function viewHome() {
     <div class="today">
       ${panel("kalender", "Termine heute", "", "", false, calendar.homePanel())}
       ${panel("todos", "Heute fällig", "", "", false, todos.homePanel())}
-      ${panel("habits", "Habits heute", "Hier hakst du deine Habits von heute direkt ab.", "Kommt mit dem Habit Tracker.")}
+      ${panel("habits", "Habits heute", "", "", false, habits.homePanel())}
       ${panel("projekte", "Aktive Projekte", "", "", false, projects.homePanel())}
     </div>`;
 }
@@ -216,6 +217,7 @@ function mainHtml() {
   if (state.route === "einstellungen") return viewSettings();
   if (state.route === "kalender") return calendar.view(state.sub);
   if (state.route === "todos") return todos.view();
+  if (state.route === "habits") return habits.view(state.sub);
   if (state.route === "projekte") return projects.view(state.sub);
   if (state.route === "notizen") return notes.view(state.sub);
   return viewModule(m);
@@ -229,7 +231,7 @@ function render() {
     <div class="shell">${rail()}<div>${topbar()}<main class="main" id="main">${mainHtml()}</main></div></div>`;
   afterRender();
 }
-function afterRender() { if (state.route === "projekte") projects.mount(state.sub); if (state.route === "kalender") calendar.mount(); }
+function afterRender() { if (state.route === "projekte") projects.mount(state.sub); if (state.route === "kalender") calendar.mount(); if (state.route === "habits") habits.mount(() => renderMain()); }
 /** Nur den Inhalt neu zeichnen und dabei Fokus, Eingabe und offene Bereiche behalten. */
 function renderMain(focusSel = null) {
   const main = $("#main");
@@ -237,7 +239,7 @@ function renderMain(focusSel = null) {
   const a = document.activeElement;
   let sel = focusSel, caret = null, val = null;
   if (!sel && a && main.contains(a)) {
-    const dk = ["pf", "gf", "nf"].find((k) => a.dataset[k]);
+    const dk = ["pf", "gf", "nf", "hf"].find((k) => a.dataset[k]);
     if (dk) sel = `[data-${dk}="${a.dataset[dk]}"]${a.dataset.id ? `[data-id="${a.dataset.id}"]` : ""}`;
     else if (a.dataset.act && a.dataset.i != null) sel = `[data-act="${a.dataset.act}"][data-kind="${a.dataset.kind}"][data-i="${a.dataset.i}"]`;
     else if (a.dataset.id && a.dataset.act) sel = `[data-act="${a.dataset.act}"][data-id="${a.dataset.id}"]`;
@@ -279,6 +281,7 @@ app.addEventListener("click", async (e) => {
   if (!b) return;
   const act = b.dataset.act;
   if (act.startsWith("pset-")) { if (projects.onSettings(b, "click", saveSettings) === "render") renderMain(); return; }
+  if (act.startsWith("hb-")) { if ((await habits.onClick(b)) === "render") renderMain(); return; }
   if (act.startsWith("cal-")) { if ((await calendar.onClick(b, saveSettings)) === "render") renderMain(); return; }
   if (["note-new", "note-filter", "note-delete"].includes(act)) { if ((await notes.onClick(b, state.sub)) === "render") renderMain(); return; }
   if (/^(proj|goal|link|edge|log|note)-/.test(act)) { if ((await projects.onClick(b, state.sub)) === "render") renderMain(); return; }
@@ -295,12 +298,14 @@ app.addEventListener("click", async (e) => {
 });
 app.addEventListener("change", async (e) => {
   const el = e.target, act = el.dataset.act || "";
+  if (el.dataset.hf) { habits.onChange(el); return; }
   if (act.startsWith("todo") && todos.onChange(el) === "render") renderMain();
   if (act.startsWith("pset-")) { if (projects.onSettings(el, "change", saveSettings) === "render") renderMain(); return; }
   if (act === "note-project" || act === "note-projfilter") { if ((await notes.onChange(el, state.sub)) === "render") renderMain(); return; }
   if (act === "proj-sort" || act === "edge-add" || el.dataset.pf || el.dataset.gf) { if ((await projects.onChange(el, state.sub)) === "render") renderMain(); }
 });
 app.addEventListener("input", (e) => {
+  if (e.target.dataset.hf) { habits.onInput(e.target); return; }
   if (e.target.dataset.act === "todo-type-name") { todos.onSettingsInput(e.target); return; }
   if (e.target.dataset.act === "pset-name") { projects.onSettings(e.target, "input", saveSettings); return; }
   if (notes.onInput(e.target, state.sub)) return;
@@ -315,6 +320,7 @@ app.addEventListener("submit", async (e) => {
   if (f.dataset.form === "todo-add") { e.preventDefault(); const sel = await todos.onSubmit(f); if (sel) $(sel)?.focus(); return; }
   if (["proj-new", "goal-add", "link-add", "log-add", "note-add"].includes(f.dataset.form)) { e.preventDefault(); const sel = await projects.onSubmit(f, state.sub); if (f.dataset.form === "link-add" || f.dataset.form === "log-add") f.reset?.(); if (sel) $(sel)?.focus(); return; }
   if (f.dataset.form === "pset-add") { e.preventDefault(); projects.onSettingsAdd(f, saveSettings); renderMain(`form[data-form="pset-add"][data-kind="${f.dataset.kind}"] input`); return; }
+  if (f.dataset.form === "hb-add") { e.preventDefault(); await habits.onSubmit(f); $('form[data-form="hb-add"] input')?.focus(); return; }
   if (f.dataset.form === "todo-type-add") { e.preventDefault(); await todos.onTypeAdd(f); $('form[data-form="todo-type-add"] input')?.focus(); return; }
   if (f.dataset.form !== "login") return;
   e.preventDefault();
@@ -348,12 +354,14 @@ addEventListener("hashchange", route);
   onData(() => {
     if (!(state.session || PREVIEW)) return;
     if (state.route === "notizen" && notes.isEditing()) { notes.refreshList(state.sub); return; }
+    if (state.route === "habits" && habits.isEditing()) return; // beim Tippen nicht neu zeichnen; nach dem Verlassen des Felds kommt der Stand
+
     renderMain(); todos.refreshEditor(); calendar.refreshEditor();
   });
   if (state.session || PREVIEW) { await loadAll(); subscribe(); }
   // Beim Zurückkehren zur App frisch laden (z. B. Änderungen vom iPhone)
   document.addEventListener("visibilitychange", () => { if (!document.hidden && (state.session || PREVIEW) && !todos.editorOpen() && !calendar.editorOpen()) loadAll(); });
   // Uhrzeit-Linie und „Termine heute“ jede Minute nachziehen
-  setInterval(() => { if (!document.hidden && ["kalender", "home"].includes(state.route) && !todos.editorOpen() && !calendar.editorOpen() && !document.activeElement?.matches?.("input, textarea, select")) renderMain(); }, 60000);
+  setInterval(() => { if (!document.hidden && ["kalender", "home", "habits"].includes(state.route) && !todos.editorOpen() && !calendar.editorOpen() && !document.activeElement?.matches?.("input, textarea, select")) renderMain(); }, 60000);
   if ("serviceWorker" in navigator && !LOCAL) navigator.serviceWorker.register("./sw.js").catch(() => {});
 })();
