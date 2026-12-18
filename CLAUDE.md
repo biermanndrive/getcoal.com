@@ -56,3 +56,18 @@ Termine für den Nutzer legt Claude nur nach Rückfrage im Chat an oder ändert 
 
 ## Logbuch-Pflicht für Claude
 Nach jeder Arbeitssitzung an einem Projekt trägt Claude eine Zeile in `project_logs` ein (source = 'claude', minutes = geschätzt aus den Uhrzeiten der Nachrichten, Pausen über ca. 30 min abgezogen) und aktualisiert bei Bedarf `projects.next_step` und erledigte `project_goals`.
+
+
+## Agent skills
+
+### Issue tracker
+
+Issues liegen als GitHub Issues (`gh`-CLI). Siehe `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Standard-Labels (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`). Siehe `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-Context: ein `GLOSSARY.md` und `docs/adr/` im Root. Siehe `docs/agents/domain.md`.

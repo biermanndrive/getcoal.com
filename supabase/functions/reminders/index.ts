@@ -144,6 +144,7 @@ Deno.serve(async (req) => {
       if (!fresh) continue; // schon verschickt
       const hhmm = (t.day_time || t.deadline_time || "").slice(0, 5);
       const res = await sendAll(admin, v, t.user_id, { title: t.title, body: `Erinnerung · ${hhmm} Uhr${t.note ? " – " + String(t.note).slice(0, 120) : ""}`, tag: `todo-${t.id}`, url: "./#/todos" });
+      if (res.ok === 0) await admin.rpc("push_unmark_sent", { p_todo: t.id }); // nichts angekommen: Markierung zurücknehmen, nächste Minute neu versuchen (bis LATE_LIMIT)
       sent += res.ok;
     }
     return json({ ok: true, sent });

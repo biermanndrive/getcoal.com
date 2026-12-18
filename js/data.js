@@ -118,13 +118,13 @@ export async function loadAll() {
   const [p, t, d, g, e, l, n, c, k, ss, ev, hb, hm2, hd, hc] = await Promise.all([
     sb.from("projects").select("*").order("sort"),
     sb.from("todo_types").select("*").order("sort"),
-    sb.from("todos").select("*").or(`done_at.is.null,done_at.gte.${addDays(today(), -30)}`).order("created_at"),
+    loadPaged("todos", "created_at", (q) => q.or(`done_at.is.null,done_at.gte.${addDays(today(), -30)}`)),
     sb.from("project_goals").select("*").order("sort"),
     sb.from("project_edges").select("*"),
-    sb.from("project_logs").select("*").gte("day", addDays(today(), -400)).order("day"),
-    sb.from("notes").select("*").order("created_at"),
+    loadPaged("project_logs", "day", (q) => q.gte("day", addDays(today(), -400))),
+    loadPaged("notes", "created_at"),
     sb.from("calendars").select("*").order("sort"),
-    sb.from("todo_event_links").select("*"),
+    loadPaged("todo_event_links", "created_at"),
     sb.from("calendar_sync_state").select("*").maybeSingle(),
     loadEvents(evFrom),
     sb.from("habits").select("*").order("sort"),
@@ -155,11 +155,11 @@ async function loadEvents(from) {
   return { data: all, error: null };
 }
 
-/** Ganze Tabelle seitenweise laden (Habit-Tage und -Haken wachsen über die Jahre). */
-async function loadPaged(table, order) {
+/** Tabelle seitenweise laden (Supabase liefert höchstens 1000 Zeilen je Abfrage; sonst fehlen die neuesten). */
+async function loadPaged(table, order, filter = (q) => q) {
   const all = [];
   for (let i = 0; i < 50; i++) {
-    const { data, error } = await sb.from(table).select("*").order(order).order("id").range(i * 1000, i * 1000 + 999);
+    const { data, error } = await filter(sb.from(table).select("*")).order(order).order("id").range(i * 1000, i * 1000 + 999);
     if (error) return { error };
     all.push(...data);
     if (data.length < 1000) break;
@@ -237,7 +237,7 @@ export async function update(table, id, patch) {
   const before = db[table][i];
   db[table][i] = { ...before, ...patch, updated_at: nowIso() }; emit();
   const ok = await persist(table, "update", { id, ...patch });
-  if (!ok) { db[table][i] = before; emit(); }
+  if (!ok) { const j = db[table].findIndex((x) => x.id === id); if (j >= 0) db[table][j] = before; emit(); } // Index neu suchen: die Liste kann sich inzwischen verschoben haben
 }
 export async function remove(table, id) {
   const row = db[table].find((x) => x.id === id);

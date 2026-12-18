@@ -300,7 +300,10 @@ Deno.serve(async (req) => {
     for (const e of dirty || []) {
       if (e.recurring) { await admin.from("events").update({ dirty: false, deleted: false }).eq("id", e.id); continue; }
       if (e.deleted) {
-        if (e.href) await dav("DELETE", e.href, undefined, e.etag ? { "If-Match": e.etag } : {});
+        if (e.href) {
+          const d = await dav("DELETE", e.href, undefined, e.etag ? { "If-Match": e.etag } : {});
+          if (d.status >= 300 && d.status !== 404 && d.status !== 410) continue; // Apple hat abgelehnt: nicht lokal löschen, sonst kommt der Termin zurück
+        }
         await admin.from("events").delete().eq("id", e.id); pushed++; continue;
       }
       const cal = calRows!.find((c) => c.id === e.calendar_id) || system;
