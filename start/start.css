@@ -62,5 +62,12 @@ body.lp { height: auto; min-height: 100%; position: relative; }
   .lp-sec { padding-bottom: 64px; }
   .lp-nav a:not(.btn) { display: none; }
 }
-@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+
+/* Touch-Ziele mindestens 44 px, Sprung zum Inhalt */
+.lp-brand { min-height: 44px; }
+.lp-nav .btn.sm { min-height: 44px; }
+.lp-nav a:not(.btn) { display: inline-flex; align-items: center; min-height: 44px; }
+.lp-skip { position: absolute; left: 16px; top: -60px; z-index: 5; padding: 10px 16px; border-radius: var(--radius-pill); background: var(--accent); color: var(--on-orange); font-weight: 600; }
+.lp-skip:focus { top: 12px; }
 html { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
