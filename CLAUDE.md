@@ -14,6 +14,7 @@ Zentrale Web-App (PWA) des Productivity Systems: Kalender, To-dos, Habit Tracker
 
 ## Aufbau
 - `index.html` – Einstieg
+- `start/index.html`, `start/start.css` – öffentliche Startseite unter `/start` (statisch, nutzt `css/app.css`); Vorlage: Canvas „Coal logo“, Artboard Website
 - `css/app.css` – Stil
 - `js/app.js` – Anmeldung, Navigation, Startseite, Einstellungen, Neuzeichnen
 - `js/core.js` – Zustand, Supabase-Client, Datum, Rückmeldungen (Toast)

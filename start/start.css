@@ -1,0 +1,66 @@
+/* coal – Startseite (/start). Nutzt Tokens, Glas und Knöpfe aus ../css/app.css. */
+
+body.lp { height: auto; min-height: 100%; position: relative; }
+.lp-glow { position: absolute; inset: 0 0 auto 0; height: 900px; pointer-events: none; z-index: 0;
+  background: radial-gradient(70vmax 60vmax at 104% -6%, color-mix(in srgb, var(--accent) 34%, transparent), transparent 62%); }
+.lp > header, .lp > main, .lp > footer { position: relative; z-index: 1; }
+
+.lp-head, .lp-sec, .lp-hero, .lp-foot-bar { width: min(1200px, 100%); margin-inline: auto; padding-inline: clamp(20px, 4vw, 48px); }
+
+.lp-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-4);
+  padding-top: calc(28px + var(--safe-t)); padding-bottom: 8px; }
+.lp-brand { display: inline-flex; align-items: center; gap: 10px; }
+.lp-nav { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-6); font-size: 15px; color: var(--ink-2); }
+.lp-nav a:not(.btn):hover { color: var(--ink); }
+
+.lp-hero { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-12); padding-top: 72px; padding-bottom: var(--space-24); }
+.lp-hero-text { flex: 3 1 420px; display: flex; flex-direction: column; gap: 28px; }
+.lp-hero-text .label, .lp-hero-text h1, .lp-hero-text p { margin: 0; }
+.lp h1 { font-size: clamp(52px, 7.5vw, 104px); line-height: .95; font-weight: 600; letter-spacing: -.04em; }
+.lp-lead { max-width: 520px; font-size: 20px; line-height: 30px; color: var(--ink-2); }
+.lp-cta { display: flex; flex-wrap: wrap; gap: var(--space-3); }
+.lp-cta .btn { min-height: 52px; padding: 0 28px; font-size: 16px; }
+.lp-hero-art { flex: 2 1 300px; height: 440px; border-radius: var(--radius-lg); display: grid; place-items: center;
+  background: radial-gradient(circle at 78% 82%, color-mix(in srgb, var(--accent) 40%, transparent), transparent 58%), var(--glass); }
+
+.lp-sec { padding-bottom: var(--space-24); display: flex; flex-direction: column; gap: 40px; }
+.lp-sec-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--space-4); }
+.lp h2 { margin: 0; max-width: 620px; font-size: clamp(32px, 4vw, 48px); line-height: 1.08; font-weight: 600; letter-spacing: -.03em; }
+.lp-sec-head .label { margin: 0; }
+
+.lp-cards { display: flex; flex-wrap: wrap; gap: var(--space-4); }
+.lp-card { flex: 1 1 260px; min-height: 280px; padding: 28px; border-radius: var(--radius-lg); display: flex; flex-direction: column; gap: var(--space-4); }
+.lp-card h3 { margin: 0; font-size: 24px; line-height: 30px; font-weight: 600; }
+.lp-card p { margin: 0; color: var(--ink-2); }
+.lp-card .lp-no { font: 500 12px/16px var(--font-mono); color: var(--accent); }
+.lp-card .lp-foot { margin-top: auto; padding-top: var(--space-4); border-top: 1px solid var(--border); font-size: 12px; }
+
+.lp-how { flex-direction: row; flex-wrap: wrap; gap: var(--space-12); border-top: 1px solid var(--border); padding-top: var(--space-24); }
+.lp-how-head { flex: 1 1 300px; display: flex; flex-direction: column; gap: var(--space-4); }
+.lp-how-head .label { margin: 0; }
+.lp-steps { flex: 2 1 480px; list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.lp-steps li { display: flex; flex-wrap: wrap; gap: var(--space-6); padding: 28px 0; border-bottom: 1px solid var(--border); }
+.lp-steps li:last-child { border-bottom: 0; }
+.lp-steps .label { flex: 0 0 48px; line-height: 32px; }
+.lp-steps div { flex: 1 1 280px; display: flex; flex-direction: column; gap: var(--space-2); }
+.lp-steps h3 { margin: 0; font-size: 28px; line-height: 32px; font-weight: 600; }
+.lp-steps p { margin: 0; font-size: 17px; line-height: 26px; color: var(--ink-2); }
+
+.lp-final { padding: clamp(32px, 5vw, 64px); border-radius: var(--radius-lg); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-8);
+  background: radial-gradient(circle at 100% 100%, color-mix(in srgb, var(--accent) 42%, transparent), transparent 55%), var(--glass); }
+.lp-final div { display: flex; flex-direction: column; gap: var(--space-4); max-width: 560px; }
+.lp-final h2 { font-size: clamp(36px, 5vw, 56px); }
+.lp-final p { margin: 0; font-size: 18px; line-height: 28px; color: var(--ink-2); }
+.lp-final .btn { min-height: 52px; padding: 0 28px; font-size: 16px; }
+
+.lp-foot-bar { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-4); padding-top: 32px; padding-bottom: calc(48px + var(--safe-b)); border-top: 1px solid var(--border); }
+.lp-slogan, .lp-copy { font: 400 12px/16px var(--font-mono); color: var(--ink-3); }
+
+@media (max-width: 640px) {
+  .lp-hero { padding-top: 40px; padding-bottom: 64px; gap: var(--space-8); }
+  .lp-hero-art { height: 320px; }
+  .lp-sec { padding-bottom: 64px; }
+  .lp-nav a:not(.btn) { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+html { scroll-behavior: smooth; }
