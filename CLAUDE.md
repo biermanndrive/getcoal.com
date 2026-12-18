@@ -8,6 +8,7 @@ Zentrale Web-App (PWA) des Productivity Systems: Kalender, To-dos, Habit Tracker
 - Hosting: GitHub Pages aus `main`. Nie Geheimnisse ins Repository (öffentlich). Der Publishable Key in `js/config.js` ist dafür gedacht.
 - Lokale Vorschau ohne Anmeldung: `python3 -m http.server` und `http://localhost:8000/?preview` (funktioniert nur auf localhost).
 - Bei jeder veröffentlichten Änderung: `APP_VERSION` in `js/config.js` und `CACHE` in `sw.js` erhöhen.
+- Design-Regeln (Review 2026-12): Farben nur über Tokens in `:root` (Zustände: `--danger`, `--danger-text`, `--warn`, `--ok`), keine Hex-Literale im CSS. Radien 8/14/24/Pille; Ausnahme 2–4 px für Striche und Marker. Name: „coal Hub“ (Titel, Text), „coal“ (Kurzname), „COAL.“ (Wortmarke).
 - Design: nach dem Design System „coal“ (claude.ai-Artifact „coal“, Design System): Anthrazit #1B1B1B, Grautöne #2A2A2A/#363636/#474747/#5E5E5E/#A3A3A3/#F5F5F5, Marken-Orange #FF6A1F, Outfit für Text, Geist Mono für Labels/Daten (Großbuchstaben, gesperrt), Radien 8/14/24, keine Schlagschatten, Glut nur von einer Seite. Zeichen: `brand/coal-mark.svg` bzw. `js/logo.js` (Symbol `#coal-mark`), Wortmarke „COAL“ mit gezeichnetem orangem Punkt. Slogan „fuel what matters.“ Dazu Liquid Glass und genau ein Akzent-Farbton pro Modul aus der festen Palette in `js/modules.js`.
 
 ## Aufbau
