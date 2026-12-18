@@ -481,3 +481,30 @@ export function mount(rerender) {
     if (!sheet.contains(document.activeElement)) sheet.querySelector('[data-form="hb-add"] input:not([disabled])')?.focus({ preventScroll: true });
   }
 }
+
+/* Kernzahl für die Startseite: erledigte Habits heute */
+export function todayStat() {
+  if (!db.loaded) return null;
+  const d = today(), hs = activeHabits(monthOf(d));
+  if (!hs.length) return null;
+  return { done: hs.filter((h) => isChecked(h.id, d)).length, total: hs.length };
+}
+
+/* Daten für das Dashboard: Erfüllung der letzten 30 Tage, Vergleich, Schlaf und Glut-Raster (12 Wochen) */
+export function dashData() {
+  if (!db.loaded) return null;
+  const td = today();
+  const dayPct = (d) => { const hs = activeHabits(monthOf(d)); return hs.length ? hs.filter((h) => isChecked(h.id, d)).length / hs.length : null; };
+  const span = (n, end) => Array.from({ length: n }, (_, i) => addDays(end, i - n + 1));
+  const avg = (v) => { const x = v.filter((n) => n != null); return x.length ? x.reduce((a, b) => a + b, 0) / x.length : null; };
+  const cur = span(30, td), prev = span(30, addDays(td, -30));
+  const wd = (parseYmd(td).getDay() + 6) % 7;
+  const start = addDays(td, -wd - 77);
+  const heat = Array.from({ length: 84 }, (_, i) => { const d = addDays(start, i); return { d, p: d > td ? undefined : dayPct(d) }; });
+  return {
+    cur: cur.map((d) => ({ d, p: dayPct(d) })), prev: prev.map((d) => ({ d, p: dayPct(d) })),
+    avg: avg(cur.map(dayPct)), prevAvg: avg(prev.map(dayPct)),
+    sleep: avg(cur.map((d) => dayRow(d)?.sleep_score)), prevSleep: avg(prev.map((d) => dayRow(d)?.sleep_score)),
+    heat,
+  };
+}

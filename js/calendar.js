@@ -489,3 +489,12 @@ export function mount() {
 }
 export const isGrid = () => ui.view === "tag" || ui.view === "woche";
 export { termDay };
+
+/* Kennzahl für das Dashboard: Termine heute und der nächste Beginn */
+export function dashCount() {
+  if (!db.loaded) return null;
+  const evs = eventsOn(today());
+  const now = new Date();
+  const next = evs.filter((e) => !e.all_day && evStart(e) > now).sort((a, b) => evStart(a) - evStart(b))[0];
+  return { count: evs.length, next: next ? timeLabel(next, today()).split("–")[0] : null };
+}

@@ -548,3 +548,9 @@ export function onSettingsAdd(form, save) {
   list.push(kind === "cat" ? { key, name, color: "weiss" } : { key, name, kind: "offen" });
   save();
 }
+
+/* Kennzahl für das Dashboard */
+export function dashCount() {
+  if (!db.loaded) return null;
+  return { active: sortedProjects().filter((p) => statusOf(p).kind === "aktiv").length, total: db.projects.length };
+}

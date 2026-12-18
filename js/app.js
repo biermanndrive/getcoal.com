@@ -2,7 +2,7 @@ import { APP_VERSION } from "./config.js";
 import { MODULES, moduleByKey, PALETTE, colorHex, DEFAULT_SETTINGS } from "./modules.js";
 import { icon } from "./icons.js";
 import { logo, wordmark, installLogoSymbol } from "./logo.js";
-import { $, esc, LOCAL, PREVIEW, sb, state, WDS, MONS } from "./core.js";
+import { $, esc, LOCAL, PREVIEW, sb, state, WD, MON } from "./core.js";
 import { loadAll, onData, subscribe, unsubscribe } from "./data.js";
 import * as todos from "./todos.js";
 import * as projects from "./projects.js";
@@ -10,6 +10,7 @@ import * as notes from "./notes.js";
 import * as calendar from "./calendar.js";
 import * as habits from "./habits.js";
 import * as push from "./push.js";
+import * as dash from "./dash.js";
 
 const app = $("#app");
 
@@ -58,35 +59,41 @@ function saveSettings() {
 function setSaved(t) { const el = $("#saved"); if (el) el.textContent = t; }
 
 /* ---------------- Farben & Glas ---------------- */
-function accentFor(route) {
-  const m = moduleByKey(route);
-  return colorHex(m ? state.settings.moduleColors[m.key] : state.settings.hubColor);
-}
+/* Ein Akzent für den ganzen Hub: Orange. Modulfarben und Glas gibt es nicht mehr (0.8.0). */
 function applyTheme() {
   const r = document.documentElement.style;
-  const hex = accentFor(state.route);
-  r.setProperty("--accent", hex);
-  r.setProperty("--lift", (state.settings.glass / 100).toFixed(2));
+  r.setProperty("--accent", colorHex("orange"));
   const meta = $('meta[name="theme-color"]');
   if (meta) meta.content = "#1B1B1B";
 }
-const modColor = (m) => colorHex(state.settings.moduleColors[m.key]);
+const modColor = () => "var(--ink-2)";
 
 /* ---------------- Datum ---------------- */
-function greeting(h) { return h < 5 ? "Gute Nacht" : h < 11 ? "Guten Morgen" : h < 17 ? "Hallo" : h < 22 ? "Guten Abend" : "Gute Nacht"; }
 
 /* ---------------- Navigation ---------------- */
 function rail() {
-  const link = (route, ico, label, color) => {
+  const link = (route, ico, label, later) => {
     const cur = state.route === route ? ' aria-current="page"' : "";
-    return `<a href="#/${route === "home" ? "" : route}"${cur} style="--c:${color}" aria-label="${esc(label)}">${icon(ico)}<span class="tip">${esc(label)}</span></a>`;
+    return `<a href="#/${route === "home" ? "" : route}"${cur} class="${later ? "later" : ""}" title="${esc(label)}">${icon(ico)}<span class="nl">${esc(label)}</span>${later ? `<span class="nt">später</span>` : ""}</a>`;
   };
-  return `<aside class="rail"><div class="rail-in glass">
-    <a href="#/" class="logo" aria-label="Startseite">${logo(34)}</a>
-    ${MODULES.map((m) => link(m.key, m.icon, m.name, modColor(m))).join("")}
-    <span class="sep"></span>
-    ${link("einstellungen", "settings", "Einstellungen", colorHex(state.settings.hubColor))}
+  return `<aside class="rail"><div class="rail-in">
+    <a href="#/" class="brand" aria-label="Startseite">${logo(30)}${wordmark(22)}</a>
+    <nav class="rail-nav" aria-label="Module">
+      <span class="label rail-h">Überblick</span>
+      ${link("home", "home", "Dashboard")}
+      <span class="label rail-h">Module</span>
+      ${MODULES.map((m) => link(m.key, m.icon, m.short || m.name, m.stage === "later")).join("")}
+    </nav>
+    <div class="rail-foot">${link("einstellungen", "settings", "Einstellungen")}</div>
   </div></aside>`;
+}
+function pagebar() {
+  const m = moduleByKey(state.route);
+  const here = state.route === "home" ? "Dashboard" : state.route === "einstellungen" ? "Einstellungen" : m.name;
+  const now = new Date();
+  return `<div class="pagebar"><nav class="crumbs" aria-label="Position"><span>coal</span><span class="sl">/</span><b>${esc(here)}</b></nav>
+    <div class="pb-right"><span class="pb-date">${WD[now.getDay()]}, ${now.getDate()}. ${MON[now.getMonth()]} ${now.getFullYear()}</span>
+    <a class="btn pri sm" href="#/habits/heute">${icon("plus")}Habits eintragen</a></div></div>`;
 }
 function topbar() {
   const m = moduleByKey(state.route);
@@ -104,7 +111,7 @@ function openSheet() {
   bg.className = "sheet-bg";
   bg.innerHTML = `<div class="sheet glass" role="dialog" aria-label="Module"><div class="grab"></div><nav>
     ${MODULES.map((m) => `<a href="#/${m.key}" style="--c:${modColor(m)}"><span class="ti">${icon(m.icon)}</span>${esc(m.short || m.name)}</a>`).join("")}
-    <a href="#/einstellungen" style="--c:${colorHex(state.settings.hubColor)}"><span class="ti">${icon("settings")}</span>Einstellungen</a>
+    <a href="#/einstellungen" style="--c:var(--ink-2)"><span class="ti">${icon("settings")}</span>Einstellungen</a>
   </nav></div>`;
   const close = () => bg.remove();
   bg.addEventListener("click", (e) => { if (e.target === bg || e.target.closest("a")) close(); });
@@ -116,33 +123,16 @@ function openSheet() {
 /* ---------------- Ansichten ---------------- */
 function viewHome() {
   const now = new Date();
-  const name = state.session?.user?.user_metadata?.name || "";
-  const tile = (m) => `<a class="tile glass ${m.stage === "later" ? "later" : ""}" href="#/${m.key}" style="--c:${modColor(m)}">
-      <span class="ti">${icon(m.icon)}</span>
-      <span><span class="tn"><span class="tn-l">${esc(m.name)}</span><span class="tn-s">${esc(m.short || m.name)}</span></span>${m.stage === "later" ? `<span class="ts">kommt später</span>` : ""}</span>
-    </a>`;
-  const panel = (key, title, text, sub, wide = false, html = null) => {
+  const panel = (key, title, html) => {
     const m = moduleByKey(key);
-    return `<section class="panel glass ${wide ? "wide" : ""}" style="--c:${modColor(m)}">
-      <h2>${icon(m.icon)}${esc(title)}<a href="#/${key}">${esc(m.short || m.name)} öffnen${icon("arrow")}</a></h2>
-      ${html ?? `<p class="empty">${text}<small>${sub}</small></p>`}
-    </section>`;
+    return `<h2>${icon(m.icon)}${esc(title)}<a href="#/${key}">${esc(m.short || m.name)} öffnen${icon("arrow")}</a></h2>${html}`;
   };
   return `
     <div class="hello">
-      <div>
-        <p class="label">${WDS[now.getDay()]} · ${now.getDate()}. ${MONS[now.getMonth()]} ${now.getFullYear()}</p>
-        <h1 class="day">${greeting(now.getHours())}${name ? `, ${esc(name)}` : ""}.</h1>
-      </div>
-      <p class="slogan">fuel what matters.</p>
+      <p class="label">${WD[now.getDay()]}</p>
+      <h1 class="day">${now.getDate()}. ${MON[now.getMonth()]}</h1>
     </div>
-    <nav class="tiles" aria-label="Module">${MODULES.map(tile).join("")}</nav>
-    <div class="today">
-      ${panel("kalender", "Termine heute", "", "", false, calendar.homePanel())}
-      ${panel("todos", "Heute fällig", "", "", false, todos.homePanel())}
-      ${panel("habits", "Habits heute", "", "", false, habits.homePanel())}
-      ${panel("projekte", "Aktive Projekte", "", "", false, projects.homePanel())}
-    </div>`;
+    ${dash.view(panel)}`;
 }
 
 function viewModule(m) {
@@ -159,33 +149,15 @@ function viewModule(m) {
 }
 
 function viewSettings() {
-  const s = state.settings;
-  const swatches = (target, current) => `<div class="swatches" role="radiogroup">
-    ${PALETTE.map((p) => `<button type="button" class="sw" role="radio" aria-checked="${p.key === current}" aria-label="${esc(p.name)}" title="${esc(p.name)}" style="--s:${p.hex}" data-act="color" data-target="${target}" data-color="${p.key}"></button>`).join("")}
-  </div>`;
-  const row = (label, ico, target, current) => `<div class="colrow" style="--c:${colorHex(current)}">
-      <span class="lbl">${icon(ico)}${esc(label)}</span>${swatches(target, current)}</div>`;
   return `
     <header class="mod-head"><span class="ti">${icon("settings")}</span><div><h1>Einstellungen</h1></div></header>
     <div class="set">
-      <section class="glass">
-        <h2>Farben</h2>
-        <p class="hint">Jeder Bereich hat genau eine Akzentfarbe. Orange ist die Farbe des Hubs.</p>
-        ${row("Hub", "home", "hub", s.hubColor)}
-        ${MODULES.map((m) => row(m.name, m.icon, m.key, s.moduleColors[m.key])).join("")}
-      </section>
-      <section class="glass">
-        <h2>Glas</h2>
-        <p class="hint">Der Hub bleibt dunkel. Mit dem Regler wird das Glas heller und milchiger.</p>
-        <div class="range">${icon("sun")}<input type="range" min="0" max="100" step="5" value="${s.glass}" data-act="glass" aria-label="Helligkeit des Glases"></div>
-      </section>
       ${calendar.settingsSection()}
       ${push.settingsSection()}
       ${todos.settingsSection()}
       ${projects.settingsSection()}
       <section class="glass">
         <div class="row-end">
-          <button type="button" class="btn" data-act="reset">Farben und Glas zurücksetzen</button>
           <span class="saved" id="saved" aria-live="polite"></span>
         </div>
       </section>
@@ -230,7 +202,7 @@ function render() {
   const m = moduleByKey(state.route);
   document.title = state.route === "home" ? "coal Hub" : state.route === "einstellungen" ? "Einstellungen · coal Hub" : `${m.name} · coal Hub`;
   app.innerHTML = `<div class="embers" aria-hidden="true"><i></i><i></i><i></i></div>
-    <div class="shell">${rail()}<div>${topbar()}<main class="main" id="main">${mainHtml()}</main></div></div>`;
+    <div class="shell">${rail()}<div class="content">${topbar()}${pagebar()}<main class="main" id="main">${mainHtml()}</main></div></div>`;
   afterRender();
 }
 function afterRender() { if (state.route === "projekte") projects.mount(state.sub); if (state.route === "kalender") calendar.mount(); if (state.route === "habits") habits.mount(() => renderMain()); if (state.route === "einstellungen") push.mount(() => renderMain()); }
@@ -291,12 +263,6 @@ app.addEventListener("click", async (e) => {
   if (act.startsWith("todo-type")) { await todos.onSettingsClick(b); return; }
   if (act.startsWith("todo")) { if ((await todos.onClick(b)) === "render") renderMain(); return; }
   if (act === "sheet") openSheet();
-  if (act === "color") {
-    const t = b.dataset.target, c = b.dataset.color;
-    if (t === "hub") state.settings.hubColor = c; else state.settings.moduleColors[t] = c;
-    saveSettings(); render(); setSaved("Speichert …");
-  }
-  if (act === "reset") { const d = structuredClone(DEFAULT_SETTINGS); Object.assign(state.settings, { hubColor: d.hubColor, moduleColors: d.moduleColors, glass: d.glass }); saveSettings(); render(); setSaved("Speichert …"); }
   if (act === "logout") { unsubscribe(); if (sb) await sb.auth.signOut(); state.session = null; render(); }
 });
 app.addEventListener("change", async (e) => {
@@ -312,11 +278,7 @@ app.addEventListener("input", (e) => {
   if (e.target.dataset.act === "todo-type-name") { todos.onSettingsInput(e.target); return; }
   if (e.target.dataset.act === "pset-name") { projects.onSettings(e.target, "input", saveSettings); return; }
   if (notes.onInput(e.target, state.sub)) return;
-  if (projects.onInput(e.target, state.sub)) return;
-  if (e.target.dataset.act === "glass") {
-    state.settings.glass = Number(e.target.value);
-    applyTheme(); saveSettings();
-  }
+  projects.onInput(e.target, state.sub);
 });
 app.addEventListener("submit", async (e) => {
   const f = e.target;

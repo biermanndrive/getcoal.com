@@ -462,3 +462,10 @@ export async function onTypeAdd(form) {
   input.value = "";
   await insert("todoTypes", { name, kind: "eigen", sort: Math.max(0, ...db.todoTypes.map((t) => t.sort)) + 1 });
 }
+
+/* Kennzahl für das Dashboard */
+export function dashCount() {
+  if (!db.loaded) return null;
+  const l = open().filter((t) => isToday(t) || isOverdue(t));
+  return { due: l.length, overdue: l.filter(isOverdue).length };
+}

@@ -10,13 +10,14 @@ Zentrale Web-App (PWA) des Productivity Systems: Kalender, To-dos, Habit Tracker
 - Bei jeder veröffentlichten Änderung: `APP_VERSION` in `js/config.js` und `CACHE` in `sw.js` erhöhen.
 - Design-Regeln (Review 2026-12): Farben nur über Tokens in `:root` (Zustände: `--danger`, `--danger-text`, `--warn`, `--ok`), keine Hex-Literale im CSS. Radien 8/14/24/Pille; Ausnahme 2–4 px für Striche und Marker. Name: „coal Hub“ (Titel, Text), „coal“ (Kurzname), „COAL.“ (Wortmarke).
 - Markenregeln und bewusste Abweichungen: `docs/brand.md`.
-- Design: nach dem Design System „coal“ (claude.ai-Artifact „coal“, Design System): Anthrazit #1B1B1B, Grautöne #2A2A2A/#363636/#474747/#5E5E5E/#A3A3A3/#F5F5F5, Marken-Orange #FF6A1F, Outfit für Text, Geist Mono für Labels/Daten (Großbuchstaben, gesperrt), Radien 8/14/24, keine Schlagschatten, Glut nur von einer Seite. Zeichen: `brand/coal-mark.svg` bzw. `js/logo.js` (Symbol `#coal-mark`), Wortmarke „COAL“ mit gezeichnetem orangem Punkt. Slogan „fuel what matters.“ Dazu Liquid Glass und genau ein Akzent-Farbton pro Modul aus der festen Palette in `js/modules.js`.
+- Design: nach dem Design System „coal“ (claude.ai-Artifact „coal“, Design System): Anthrazit #1B1B1B, Grautöne #2A2A2A/#363636/#474747/#5E5E5E/#A3A3A3/#F5F5F5, Marken-Orange #FF6A1F, Outfit für Text, Geist Mono für Labels/Daten (Satzschreibung), Radien 8/14/24, keine Schlagschatten, Glut nur von einer Seite. Zeichen: `brand/coal-mark.svg` bzw. `js/logo.js` (Symbol `#coal-mark`), Wortmarke „COAL“ mit gezeichnetem orangem Punkt. Slogan „fuel what matters.“ Seit 0.9.0: genau ein Akzent (Orange), keine Modulfarben, kein Glas; Karten mit leichtem Ton-Verlauf, eine warme Glut von oben rechts, Orange-Stufen (`--heat-*`) für Diagramme und das Glut-Raster; Seitenleiste 264 px, Inhalt in voller Breite.
 
 ## Aufbau
 - `index.html` – Einstieg
 - `start/index.html`, `start/start.css` – öffentliche Startseite unter `/start` (statisch, nutzt `css/app.css`); Vorlage: Canvas „Coal logo“, Artboard Website
 - `css/app.css` – Stil
-- `js/app.js` – Anmeldung, Navigation, Startseite, Einstellungen, Neuzeichnen
+- `js/app.js` – Anmeldung, Seitenleiste, Kopfzeile, Einstellungen, Neuzeichnen
+- `js/dash.js` – Startseite als Dashboard: Kennzahlen, 30-Tage-Diagramm, Glut-Raster
 - `js/core.js` – Zustand, Supabase-Client, Datum, Rückmeldungen (Toast)
 - `js/data.js` – Datenschicht (Laden, Live-Abgleich, optimistisches Schreiben; Vorschau-Daten lokal)
 - `js/todos.js` – To-do-Modul (Liste, Filter, Bearbeiten, Wiederholung, Typen in den Einstellungen)
@@ -34,7 +35,7 @@ Zentrale Web-App (PWA) des Productivity Systems: Kalender, To-dos, Habit Tracker
 - `sw.js`, `manifest.webmanifest`, `icons/` – installierbare App
 
 ## Datenbank
-- `hub_settings` (user_id, data jsonb, updated_at) – Modulfarben, Glas-Helligkeit, projectCategories [{key,name,color}], projectStatuses [{key,name,kind}]
+- `hub_settings` (user_id, data jsonb, updated_at) – projectCategories (Modulfarben und Glas-Helligkeit sind seit 0.8.0 ohne Wirkung) [{key,name,color}], projectStatuses [{key,name,kind}]
 - `projects` – name, category (Key), status (Key), next_step, summary (= Grundablauf), links jsonb [{type,title,url}], pos_x/pos_y (Graph), sort
 - `project_goals` – project_id, title, target_date, done_at, sort
 - `project_edges` – a, b (ungerichtete Verknüpfung, von Hand)

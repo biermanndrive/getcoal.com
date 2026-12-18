@@ -24,12 +24,16 @@ Quelle der Wahrheit ist das Design System „coal“ (claude.ai-Artifact). Diese
 
 ## Schrift, Form, Symbole
 
-- Outfit für Text und Zahlen, Geist Mono für Labels und Daten (Großbuchstaben, Sperrung 0,08 em).
+- Outfit für Text und Zahlen, Geist Mono für Labels und Daten (Satzschreibung, keine Sperrung).
 - Radien 8 / 14 / 24 / Pille, Abstände im 4-px-Raster (`--space-*`). Keine Schlagschatten.
 - Symbole: Tabler, Linie 1,5 px, runde Enden.
 
 ## Bewusste Abweichungen vom Design System
 
-- **Liquid Glass** statt flacher Flächen: Der Hub legt Glas über die Glut. Das Design System kennt nur Ton und 1-px-Linie.
-- **Modulfarben:** Jedes Modul hat einen Akzent aus der Palette in `js/modules.js`. Im Design System gibt es nur ein Orange.
+- **Ein Akzent (seit 0.9.0):** Der Hub nutzt nur Orange. Modulfarben und Glas sind entfernt. Farbe tragen sonst nur Inhalte mit Bedeutung: Projekt-Kategorien, Kalender-Termine, Zustände.
+- **Orange-Stufen:** `--heat-0 … --heat-4` mischen Orange in Anthrazit. Sie färben das Glut-Raster und die Flächen der Diagramme. Verläufe sind nur innerhalb von Orange erlaubt (z. B. die Habits-Karte, die Fläche unter der Linie).
+- **Karten:** leichter Ton-Verlauf von Grau-800 nach Anthrazit, 1-px-Linie, Radius 24, kein Blur, keine Schlagschatten.
+- **Glut:** ein großes, weiches Licht von oben rechts im Hintergrund, dazu im Zeichen und auf `/start`. Immer nur von einer Seite.
+- **Rahmen:** Seitenleiste 264 px (unter 1000 px nur Symbole, auf dem Handy die Kopfzeile), Inhalt in voller Breite bis 1760 px.
+- **Signatur:** der orange Punkt der Wortmarke als „jetzt“-Markierung (aktiver Navigationspunkt).
 - **Nur dunkel:** Das helle Thema des Design Systems ist für Dokumente und Druck und im Hub nicht gebaut.
