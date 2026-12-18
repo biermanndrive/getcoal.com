@@ -39,12 +39,20 @@
   --grey-50: #F5F5F5;
   --orange: #FF6A1F;
 
-  --coal: var(--anthracite);
+  /* Semantische Tokens, Namen wie im Design System „coal“ */
+  --surface: var(--anthracite);
+  --surface-raised: var(--grey-800);
+  --border: var(--grey-700);
   --ink: var(--grey-50);
-  --ink-2: var(--grey-300);
-  --ink-3: #8A8A8A;
+  --ink-muted: var(--grey-300);
+  --on-orange: var(--anthracite);
+
+  /* Kurznamen im App-Code (Aliase) */
+  --coal: var(--surface);
+  --ink-2: var(--ink-muted);
+  --ink-3: color-mix(in srgb, var(--grey-300) 78%, var(--anthracite)); /* dritte Textstufe, aus den Marken-Tönen abgeleitet */
   --accent: var(--orange);
-  --accent-ink: var(--anthracite);
+  --accent-ink: var(--on-orange);
 
   /* Zustandsfarben (Töne aus der Modul-Palette, einmal benannt) */
   --danger: #C9473F;       /* Fläche, z. B. Löschen-Knopf */
@@ -66,7 +74,11 @@
   --glass-hi: rgba(255, 255, 255, calc(0.10 + var(--lift) * 0.14));
   --blur: 28px;
 
-  --r-lg: 24px; --r-md: 14px; --r-sm: 8px; --r-pill: 999px;
+  /* Abstände (4-px-Raster) und Radien nach dem Design System */
+  --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px;
+  --space-6: 24px; --space-8: 32px; --space-12: 48px; --space-24: 96px;
+  --radius-sm: 8px; --radius-md: 14px; --radius-lg: 24px; --radius-pill: 999px;
+  --r-lg: var(--radius-lg); --r-md: var(--radius-md); --r-sm: var(--radius-sm); --r-pill: var(--radius-pill);
   --rail: 84px;
   --safe-t: env(safe-area-inset-top, 0px);
   --safe-b: env(safe-area-inset-bottom, 0px);
